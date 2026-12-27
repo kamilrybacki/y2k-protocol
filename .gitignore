@@ -1,0 +1,9 @@
+/target
+*.sqlite*
+
+.env
+.env.*
+*.pem
+*.key
+gg.env
+mcp.env
