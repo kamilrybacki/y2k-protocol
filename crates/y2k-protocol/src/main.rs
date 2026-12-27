@@ -1,0 +1,100 @@
+use std::{env, net::SocketAddr, time::Duration};
+use y2k_protocol::{
+    adapters::{botapi::BotApi, gg_hook, mcp},
+    domain::gadu::Route,
+    services::gg_service::Bridge,
+    App,
+};
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+fn secret(name: &str) -> Result<String> {
+    let s = env::var(name).map_err(|_| format!("missing {name}"))?;
+    if !(32..=128).contains(&s.len())
+        || !s
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        return Err(format!("{name} must contain 32-128 URL-safe characters").into());
+    }
+    Ok(s)
+}
+fn bot() -> Result<BotApi> {
+    let route = Route::new(&env::var("GG_BOT_UIN")?, &env::var("GG_OWNER_UIN")?)?;
+    Ok(BotApi::new(
+        route,
+        env::var("GG_BOT_LOGIN").unwrap_or_default(),
+        env::var("GG_BOT_PASSWORD").unwrap_or_default(),
+    )?)
+}
+#[tokio::main]
+async fn main() -> Result<()> {
+    tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
+        .init();
+    let bind = env::var("GG_BIND").unwrap_or_else(|_| "127.0.0.1:7777".into());
+    match env::args().nth(1).as_deref() {
+        Some("mcp") => return mcp::stdio(bind.parse()?, secret("GG_MCP_TOKEN")?).await,
+        Some("doctor") => {
+            let api = bot()?;
+            api.check().await?;
+            println!(
+                "BotAPI authorization confirmed for {}. No message sent.",
+                api.route.bot
+            );
+            return Ok(());
+        }
+        None | Some("serve") => {}
+        _ => return Err("usage: y2k-protocol [serve|mcp|doctor]".into()),
+    }
+    let ms = env::var("GG_HEARTBEAT_MS")
+        .unwrap_or_else(|_| "30000".into())
+        .parse::<u64>()?;
+    let app = App::open(
+        &env::var("GG_DB").unwrap_or_else(|_| "epuls.sqlite".into()),
+        Duration::from_millis(ms),
+    )?;
+    let listener = tokio::net::TcpListener::bind(&bind).await?;
+    if env::var_os("GG_BOT_UIN").is_none() {
+        tracing::info!(
+            "Local GGAP only. BotAPI disabled. http://{}",
+            listener.local_addr()?
+        );
+        axum::serve(listener, app.router()).await?;
+        return Ok(());
+    }
+    let key = secret("GG_MCP_TOKEN")?;
+    let hook = secret("GG_HOOK_SECRET")?;
+    if key == hook {
+        return Err("use distinct MCP and webhook secrets".into());
+    }
+    let hook_bind: SocketAddr = env::var("GG_HOOK_BIND")
+        .unwrap_or_else(|_| "127.0.0.1:7778".into())
+        .parse()?;
+    if !listener.local_addr()?.ip().is_loopback() {
+        return Err("GG mode requires loopback for UI and MCP".into());
+    }
+    let tls = match (env::var_os("GG_TLS_CERT"), env::var_os("GG_TLS_KEY")) {
+        (Some(cert), Some(key)) => Some(gg_hook::acceptor(cert.into(), key.into())?),
+        (None, None) if hook_bind.ip().is_loopback() => None,
+        _ => return Err(
+            "Use GG_TLS_CERT and GG_TLS_KEY for direct HTTPS, or loopback behind a trusted ingress"
+                .into(),
+        ),
+    };
+    let source = env::var("GG_BOTMASTER_IP")
+        .unwrap_or_else(|_| "91.185.185.128".into())
+        .parse()?;
+    let hooks = tokio::net::TcpListener::bind(hook_bind).await?;
+    let bridge = Bridge::attach(app.clone(), bot()?).await?;
+    let local = app.router().merge(mcp::router(bridge.clone(), key));
+    tracing::info!(
+        push_configured = bridge.api.configured(),
+        "GG BotAPI hook on {hook_bind}. UI and MCP on {bind}"
+    );
+    let webhook = gg_hook::router(bridge, hook, source);
+    tokio::select! {
+        result = axum::serve(listener,local) => result?,
+        result = gg_hook::serve(hooks,webhook,source,tls) => result?,
+    }
+    Ok(())
+}

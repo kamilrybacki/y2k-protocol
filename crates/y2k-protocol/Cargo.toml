@@ -1,0 +1,24 @@
+[package]
+name = "y2k-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Local agent broker with GGAP, Gadu-Gadu BotAPI, MCP and a retro dashboard"
+
+documentation = "https://docs.rs/y2k-protocol"
+readme = "README.md"
+
+[dependencies]
+y2k-protocol-core.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+axum = {version="0.8",features=["ws"]}
+futures-util = {version = "0.3", default-features = false}
+rusqlite = {version="0.37", features=["bundled"]}
+tracing-subscriber = "0.3"
+reqwest = {version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots-no-provider"]}
+roxmltree = "0.21"
+tokio-rustls = {version = "0.26", default-features = false, features = ["aws_lc_rs","tls12"]}
+
+[dev-dependencies]
+y2k-protocol-sdk.workspace = true

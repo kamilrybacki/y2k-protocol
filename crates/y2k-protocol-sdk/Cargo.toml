@@ -1,0 +1,16 @@
+[package]
+name = "y2k-protocol-sdk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Asynchronous Rust client for y2k-protocol"
+
+documentation = "https://docs.rs/y2k-protocol-sdk"
+readme = "README.md"
+
+[dependencies]
+y2k-protocol-core.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tokio-tungstenite = "0.29"
+futures-util = {version = "0.3", features = ["sink"]}

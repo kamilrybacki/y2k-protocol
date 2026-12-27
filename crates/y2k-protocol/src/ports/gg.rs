@@ -1,0 +1,11 @@
+use crate::domain::gadu::Route;
+use futures_util::future::BoxFuture;
+use y2k_protocol_core::Status;
+pub type Operation<'a> = BoxFuture<'a, Result<(), String>>;
+pub trait Gateway: Send + Sync + 'static {
+    fn route(&self) -> Route;
+    fn configured(&self) -> bool;
+    fn check(&self) -> Operation<'_>;
+    fn send<'a>(&'a self, text: &'a str) -> Operation<'a>;
+    fn status<'a>(&'a self, status: Status, desc: &'a str) -> Operation<'a>;
+}

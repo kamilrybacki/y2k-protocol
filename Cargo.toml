@@ -1,0 +1,19 @@
+[workspace]
+members = ["crates/*"]
+resolver = "2"
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+y2k-protocol-core = { version = "0.2.0", path = "crates/y2k-protocol-core" }
+y2k-protocol-sdk = { version = "0.2.0", path = "crates/y2k-protocol-sdk" }
+tokio = { version = "1", features = ["rt-multi-thread","sync","net","macros","time","io-util","io-std"] }
+tracing = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
