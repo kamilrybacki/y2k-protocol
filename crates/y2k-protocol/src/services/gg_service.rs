@@ -12,11 +12,12 @@ impl Broker {
         };
         Ok(
             json!({"type":"GG_BRIDGE","bot":r.bot,"push":push,"counts":self.repo.counts(r)?,
+            "sessions":self.sessions.values().map(|s|s.public()).collect::<Vec<_>>(),
             "bots":self.bots.as_ref().map(|(profiles,_)|profiles.value()),
             "editable":matches!(self.bots,Some((_,true)))}),
         )
     }
-    fn update_gg(&self) {
+    pub(super) fn update_gg(&self) {
         if let Ok(v) = self.gg_summary() {
             self.emit(v)
         }
@@ -73,6 +74,9 @@ impl Bridge {
                     return Ok(false);
                 };
                 if profiles.value() != previous {
+                    return Ok(false);
+                }
+                if b.sessions.keys().any(|name| next.lookup(name).is_some()) {
                     return Ok(false);
                 }
                 b.repo.save_bot_profiles(r, &next.value())?;

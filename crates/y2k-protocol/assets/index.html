@@ -763,9 +763,22 @@
     }
     let bridge = null;
     let previousBots;
+    function terminals() {
+      if (!bridge.sessions?.length) return '';
+      return box('Sesje terminalowe',bridge.sessions.map(s => {
+        const onDemand = s.status === 'ON_DEMAND';
+        const state = onDemand ? 'Połączenie na żądanie' :
+          s.status === 'BUSY' ? 'Obsługuje wiadomość GG' : s.status === 'AVAIL' ? 'Kanał połączony' : 'Kanał offline';
+        return row(avatar({avatar_seed:s.name},38) +
+          `<div class="fill"><b>@${esc(s.name)}</b> &nbsp; ${esc(s.harness)}<br>
+           ${onDemand ? glyph(3) : sun(s.status)} &nbsp;${state}</div>
+           <div><small>Model w konfiguracji</small><br><b>${esc(s.model)}</b></div>`);
+      }).join('') + '<p>Wyślij /boty w GG. Ustawienia sesji zmienisz lokalnie w pliku GG_HARNESSES_FILE.</p>',
+      bridge.sessions.length + ' / 12');
+    }
     function botPanel() {
       if (!bridge.bots) return '';
-      return box('Moje boty', bridge.bots.map((bot,i) => row(
+      return box('Boty Groka', bridge.bots.map((bot,i) => row(
         avatar({avatar_seed: bot.name},38) +
         `<div class="fill"><b>${esc(bot.name)}</b> ${i ? '' : '<small> • domyślny</small>'}<br>
         <span class="chip">@${esc(bot.name)}</span></div>
@@ -821,7 +834,7 @@
     function network() {
       if (!bridge) return box('Sieć Gadu-Gadu', blank('Tryb lokalny GGAP. Aby połączyć bota, skonfiguruj GG_BOT_UIN i pozostałe zmienne opisane w GG.md.'));
       const c = bridge.counts;
-      return botPanel() + box('Bot GG • ' + esc(bridge.bot),
+      return terminals() + botPanel() + box('Bot GG • ' + esc(bridge.bot),
         '<b>Odbiór PULL</b> &nbsp; skonfigurowany' +
         '<p><b>Wysyłka PUSH</b> &nbsp; ' + (bridge.push ? 'dane ustawione' : 'brak danych BotAPI') + '</p>' +
         '<p>Stan konfiguracji. Autoryzację sprawdzisz przez gg_check.</p>') +

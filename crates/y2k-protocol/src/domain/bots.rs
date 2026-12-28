@@ -26,14 +26,7 @@ impl Profiles {
             let name = row["name"].as_str().unwrap_or("").trim();
             let model = row["model"].as_str().unwrap_or("").trim();
             let key = name.to_lowercase();
-            if !(1..=32).contains(&name.chars().count())
-                || !name
-                    .split('-')
-                    .all(|part| !part.is_empty() && part.chars().all(char::is_alphabetic))
-                || matches!(key.as_str(), "ping" | "grok" | "boty")
-            {
-                return Err("Podaj imię do 32 liter. Możesz użyć łącznika. Nazwy ping, grok i boty są zarezerwowane.".into());
-            }
+            check_name(name)?;
             if !names.insert(key) {
                 return Err("Każdy bot musi mieć inne imię.".into());
             }
@@ -76,6 +69,18 @@ impl Profiles {
     }
 }
 
+pub fn check_name(name: &str) -> Result<(), String> {
+    let key = name.to_lowercase();
+    if !(1..=32).contains(&name.chars().count())
+        || !name
+            .split('-')
+            .all(|part| !part.is_empty() && part.chars().all(char::is_alphabetic))
+        || matches!(key.as_str(), "ping" | "grok" | "boty")
+    {
+        return Err("Podaj imię do 32 liter. Możesz użyć łącznika. Nazwy ping, grok i boty są zarezerwowane.".into());
+    }
+    Ok(())
+}
 #[cfg(test)]
 mod tests {
     use super::*;

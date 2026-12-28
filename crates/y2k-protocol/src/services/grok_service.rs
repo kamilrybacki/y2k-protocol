@@ -14,7 +14,7 @@ pub fn command(body: &str) -> Option<(&str, &str)> {
     Some((name, rest.trim()))
 }
 
-fn signed(name: &str, text: &str) -> String {
+pub(super) fn signed(name: &str, text: &str) -> String {
     let mut reply = format!("[{name}] {text}");
     if reply.len() > 4096 {
         reply.truncate(reply.floor_char_boundary(4096 - "…".len()));

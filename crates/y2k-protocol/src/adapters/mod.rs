@@ -1,6 +1,9 @@
 pub mod botapi;
+pub mod channel;
+pub mod codex;
 pub mod gg_hook;
 pub mod grok;
+pub mod harness_config;
 pub mod http_ui;
 pub mod mcp;
 pub mod sqlite_repo;

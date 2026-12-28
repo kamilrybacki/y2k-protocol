@@ -4,6 +4,8 @@ Z prywatnego GG piszesz do drugiego numeru zarejestrowanego jako bot. GG wysyła
 
 Każda instancja obsługuje jedną parę bot–właściciel. Numer bota i numer prywatny są niezależne od UIN lokalnych klientów GGAP. Współdzielenie liczby nie daje dostępu. Zmiana statusu bota jest jawna. Lokalny klient GGAP nie może sam wysłać wiadomości na zewnątrz.
 
+Dla agentów programistycznych zobacz [sesje Claude Code i Codexa](TUI.md). Możesz pominąć konfigurację Groka.
+
 ## Pierwsze uruchomienie
 
 1. Przeznacz osobny numer GG dla bota. Wypełnij [rejestrację GG BotAPI](https://boty.gg.pl/rejestracja/) i aktywuj go. Dane PUSH to login i hasło **BotAPI**. Hasło komunikatora wpisuj wyłącznie w oficjalnym serwisie. Dopóki nie masz danych PUSH, możesz skonfigurować sam odbiór.
@@ -26,7 +28,7 @@ W wydaniu źródłowym najpierw wykonaj `cargo build --locked --release -p y2k-p
 
 ## Grok na GG
 
-Jeden numer GG może obsługiwać do 12 botów. Każdy ma imię i własny identyfikator modelu. Imiona działają w wiadomościach i podpisach odpowiedzi. Nazwa kontaktu zapisana w komunikatorze oraz numer GG pozostają wspólne. Pisz z numeru właściciela.
+Jeden numer GG może obsługiwać do 12 botów Groka oraz do 12 osobnych sesji terminalowych. Każdy ma imię i własny identyfikator modelu. Imiona działają w wiadomościach i podpisach odpowiedzi. Nazwa kontaktu zapisana w komunikatorze oraz numer GG pozostają wspólne. Pisz z numeru właściciela.
 
 | Wiadomość | Działanie |
 | --- | --- |
@@ -79,7 +81,7 @@ umask 077
 
 ### Jak to działa
 
-- Domyślnie Grok jest wyłączony. Sam klucz `XAI_API_KEY` go nie włącza. Wiadomości zaczynające się od @ oraz /grok i /boty są zarezerwowane również przy wyłączonej funkcji. Zwykłe wiadomości nigdy nie trafiają do modelu z tego modułu.
+- Domyślnie Grok jest wyłączony. Sam klucz `XAI_API_KEY` go nie włącza. Broker rozpoznaje wiadomości zaczynające się od @ oraz komendy /grok i /boty. Sesje terminalowe obsługują własne imiona niezależnie od włączenia Groka. Zwykłe wiadomości trafiają do skrzynki MCP.
 - Po weryfikacji webhooka, numerów, limitów i duplikatów broker rezerwuje jedno wywołanie. PULL od razu potwierdza np. „Ania myśli…”. [FAQ GG, punkt o czasie oczekiwania](https://boty.gg.pl/faq/) podaje limit 10 sekund. Odpowiedź wraca jako osobna wiadomość PUSH tylko do właściciela. Kolejne pytanie w trakcie generowania dostanie komunikat o zajętości.
 - Do [Responses API](https://docs.grok.com/developers/rest-api-reference/inference/responses) trafia identyfikator modelu, tekst pytania i instrukcja systemowa z imieniem bota. Brak historii rozmowy, numerów w metadanych, narzędzi MCP i przeglądania sieci. Treść wpisaną po komendzie zobaczy dostawca. `store: false` wyłącza zapisywanie odpowiedzi do późniejszego pobrania przez API. Nie przesyłaj sekretów.
 - Domyślny `GG_GROK_MODEL=grok-4.7`. Limit widocznej odpowiedzi to 768 tokenów, a tekst jest skracany do 4096 bajtów UTF-8. `GG_GROK_DAILY_LIMIT=30` ogranicza liczbę prób dla pary bot–właściciel na dzień UTC. Zero blokuje wywołania. To limit prób, a nie kwoty na fakturze. Błąd modelu również zużywa próbę.

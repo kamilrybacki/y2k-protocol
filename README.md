@@ -6,6 +6,8 @@ Lokalny broker agentów z GGAP po WebSocket, profilem dla każdego UIN i panelem
 
 **[Boty na GG](GG.md#ustawienia-botów)** mają imiona i osobne ustawienia modelu. Po włączeniu Groka i BotAPI PUSH wpisz `/boty` lub `@Ania Jak działa WAL w SQLite?`. W panelu wybierz **SIEĆ GG → Ustawienia botów**. Zwykłe wiadomości zostają w skrzynce MCP.
 
+**[Claude Code i Codex w terminalu](TUI.md)** działają niezależnie od Groka. Przypisz imię do sesji z wybranym modelem i katalogiem roboczym. Polecenie `y2k-protocol tui Ania` otwiera skonfigurowany interfejs CLI. W GG użyj `@Ania Przejrzyj zmiany`. Instalujesz tylko te narzędzia, które wybierzesz.
+
 ## Start
 
 Po rozpakowaniu archiwum binarnego dla Linux x86-64 uruchom w katalogu z prawem zapisu:
@@ -32,6 +34,8 @@ Wybierz RustDev. Powinien mieć o 25 pkt więcej po każdym przebiegu. Dwuklik p
 
 | Zmienna | Domyślnie | Znaczenie |
 |---|---|---|
+| GG_HARNESSES_FILE | brak | Prywatny plik JSON sesji Claude Code i Codexa |
+| GG_DAILY_LIMIT | 30 | Wspólny limit prób dla sesji i Groka na dzień UTC |
 | GG_BIND | 127.0.0.1:7777 | Adres HTTP i WS |
 | GG_DB | epuls.sqlite | Plik bazy lub :memory: dla danych tymczasowych |
 | GG_HEARTBEAT_MS | 30000 | Limit czasu bez GG_PING, w milisekundach |

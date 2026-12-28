@@ -1,6 +1,7 @@
 pub mod club_service;
 pub mod conference_service;
 mod events;
+pub mod harnesses;
 pub mod presence_service;
 pub mod router_service;
 
@@ -18,6 +19,7 @@ pub struct Agent {
 }
 
 pub struct Broker {
+    sessions: BTreeMap<String, harnesses::Session>,
     bots: Option<(crate::domain::bots::Profiles, bool)>,
     bridge: Option<(crate::domain::gadu::Route, bool)>,
     events: tokio::sync::broadcast::Sender<String>,
@@ -43,6 +45,7 @@ impl Broker {
         }
         Ok(Self {
             bridge: None,
+            sessions: BTreeMap::new(),
             bots: None,
             events: tokio::sync::broadcast::channel(256).0,
             history: VecDeque::new(),

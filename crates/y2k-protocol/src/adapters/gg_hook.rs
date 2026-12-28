@@ -88,6 +88,9 @@ async fn pull(State(h): State<Arc<Hook>>, Path(secret): Path<String>, req: Reque
     }
     if let Some((name, prompt)) = command(body) {
         let listing = body.trim().eq_ignore_ascii_case("/boty");
+        if let Some(text) = h.bridge.route_session(name, prompt, listing).await {
+            return text.into_response();
+        }
         if let Some(bot) = &h.grok {
             let Ok(Some(profiles)) =
                 tokio::time::timeout(Duration::from_secs(1), h.bridge.profiles()).await

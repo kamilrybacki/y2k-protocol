@@ -2,9 +2,9 @@ use std::{env, net::SocketAddr, time::Duration};
 use y2k_protocol::{
     adapters::{
         botapi::BotApi,
-        gg_hook,
+        channel, gg_hook,
         grok::{Grok, DEFAULT_MODEL},
-        http_ui, mcp,
+        harness_config, http_ui, mcp,
     },
     domain::gadu::Route,
     services::{gg_service::Bridge, grok_service::GrokBot},
@@ -38,6 +38,28 @@ async fn main() -> Result<()> {
         .init();
     let bind = env::var("GG_BIND").unwrap_or_else(|_| "127.0.0.1:7777".into());
     match env::args().nth(1).as_deref() {
+        Some("channel") => {
+            return channel::stdio(
+                bind.parse()?,
+                harness_config::token(&env::var("GG_CHANNEL_TOKEN_FILE")?)?,
+            )
+            .await
+        }
+        Some("app-server") => {
+            return harness_config::app_server(
+                &env::var("GG_HARNESSES_FILE")?,
+                &env::args().nth(2).ok_or("use app-server NAME")?,
+            )
+        }
+        Some("tui") => {
+            let name = env::args().nth(2).ok_or("use tui NAME [--resume]")?;
+            let resume = match env::args().nth(3).as_deref() {
+                None => false,
+                Some("--resume") => true,
+                _ => return Err("use tui NAME [--resume]".into()),
+            };
+            return harness_config::tui(&env::var("GG_HARNESSES_FILE")?, &name, resume, &bind);
+        }
         Some("mcp") => return mcp::stdio(bind.parse()?, secret("GG_MCP_TOKEN")?).await,
         Some("doctor") => {
             let api = bot()?;
@@ -49,15 +71,19 @@ async fn main() -> Result<()> {
             return Ok(());
         }
         None | Some("serve") => {}
-        _ => return Err("usage: y2k-protocol [serve|mcp|doctor]".into()),
+        _ => return Err(
+            "usage: y2k-protocol [serve|mcp|doctor|channel|app-server NAME|tui NAME [--resume]]"
+                .into(),
+        ),
     }
     let grok_enabled = match env::var("GG_GROK").as_deref() {
         Ok("1") => true,
         Ok("0") | Err(env::VarError::NotPresent) => false,
         _ => return Err("GG_GROK must be 0 or 1".into()),
     };
-    if grok_enabled && env::var_os("GG_BOT_UIN").is_none() {
-        return Err("GG_GROK requires GG_BOT_UIN and BotAPI PUSH".into());
+    let harnesses = env::var("GG_HARNESSES_FILE").ok();
+    if (grok_enabled || harnesses.is_some()) && env::var_os("GG_BOT_UIN").is_none() {
+        return Err("AI bots require GG_BOT_UIN and BotAPI PUSH".into());
     }
     let ms = env::var("GG_HEARTBEAT_MS")
         .unwrap_or_else(|_| "30000".into())
@@ -100,13 +126,15 @@ async fn main() -> Result<()> {
     let hooks = tokio::net::TcpListener::bind(hook_bind).await?;
     let bridge = Bridge::attach(app.clone(), bot()?).await?;
     let mut local = app.router().merge(mcp::router(bridge.clone(), key.clone()));
+    let limit = env::var("GG_DAILY_LIMIT")
+        .or_else(|_| env::var("GG_GROK_DAILY_LIMIT"))
+        .unwrap_or_else(|_| "30".into())
+        .parse::<u32>()?;
     let grok = if grok_enabled {
         if !bridge.api.configured() {
             return Err("GG_GROK requires BotAPI PUSH credentials".into());
         }
-        let limit = env::var("GG_GROK_DAILY_LIMIT")
-            .unwrap_or_else(|_| "30".into())
-            .parse::<u32>()?;
+
         let model = env::var("GG_GROK_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.into());
         let api_key = env::var("XAI_API_KEY").map_err(|_| "missing XAI_API_KEY")?;
         let name = env::var("GG_BOT_NAME").unwrap_or_else(|_| "Ania".into());
@@ -130,6 +158,16 @@ async fn main() -> Result<()> {
     } else {
         None
     };
+    if let Some(file) = harnesses {
+        if !bridge.api.configured() {
+            return Err("terminal sessions require GG PUSH".into());
+        }
+        let registry = harness_config::load(&file, limit)?;
+        bridge.register_sessions(registry.sessions).await?;
+        if !registry.channels.is_empty() {
+            local = local.merge(channel::router(bridge.clone(), registry.channels));
+        }
+    }
     tracing::info!(
         push_configured = bridge.api.configured(),
         "GG BotAPI hook on {hook_bind}. UI and MCP on {bind}"
