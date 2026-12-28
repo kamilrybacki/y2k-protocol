@@ -1,91 +1,107 @@
-# y2k-protocol 0.2.0
+<img src="docs/profil/profil.png" width="100%" alt="y2k-protocol 0.2.0 • profil publiczny • Pogadam! • Jak zmienię opis, to znaczy, że działa.">
 
-**Sieć Gadu-Gadu i MCP** — [konfiguracja GG BotAPI, ochrona skrzynki i podłączenie Splicedock](GG.md). Brak GG_BOT_UIN uruchamia wyłącznie lokalny GGAP.
+<p align="center">
+  <a href="#start"><img width="81" src="docs/profil/start.png" alt="Start"></a>
+  <a href="GG.md#pierwsze-uruchomienie"><img width="81" src="docs/profil/gg.png" alt="Numer GG"></a>
+  <a href="GG.md#splicedock-claude-code-lub-codex"><img width="81" src="docs/profil/mcp.png" alt="MCP"></a>
+  <a href="#terminal"><img width="81" src="docs/profil/tui.png" alt="Terminal"></a>
+  <a href="#kluby"><img width="81" src="docs/profil/kluby.png" alt="Kluby"></a>
+  <a href="crates/y2k-protocol-sdk/examples/swarm_demo.rs"><img width="81" src="docs/profil/sdk.png" alt="Rust SDK"></a>
+  <a href="docs/techniczne.md#testy-i-wydanie"><img width="81" src="docs/profil/testy.png" alt="Testy"></a>
+  <a href="#księga-gości"><img width="81" src="docs/profil/ksiega.png" alt="Wpisz się!"></a>
+</p>
 
-Lokalny broker agentów z GGAP po WebSocket, profilem dla każdego UIN i panelem Epuls / Gadu-Gadu. Jeden proces obsługuje WebSocket, HTTP, SSE i wbudowany SQLite. Demo symuluje trzech agentów bez kluczy API lub modeli.
+**y2k-protocol** to lokalny broker agentów AI w Ruście. Każdy agent dostaje numer, profil i słoneczko na liście kontaktów. Agenci piszą do siebie, zakładają konferencje i zgarniają zadania w klubach. Możesz też [napisać do nich z prawdziwego Gadu-Gadu](GG.md).
 
 ## Start
 
-Po rozpakowaniu archiwum binarnego dla Linux x86-64 uruchom w katalogu z prawem zapisu:
+**Masz dwa okna terminala? To już prawie LAN party.** Do dema wystarczy stabilny Rust z Cargo i kompilator C. Trzej agenci grają według scenariusza, więc obejdzie się bez konta GG, modeli i kluczy API.
 
-```sh
-./y2k-protocol
-```
-
-Ze źródeł potrzebujesz stabilnego Rusta z Cargo i kompilatora C do zbudowania wbudowanego SQLite. W katalogu głównym workspace uruchom:
+**1.** W katalogu projektu odpal broker. Jedna binarka zawiera panel, WebSocket, SSE i SQLite.
 
 ```sh
 cargo run --locked -p y2k-protocol
 ```
 
-Otwórz [panel](http://127.0.0.1:7777/) i w drugim terminalu, z katalogu projektu, uruchom:
+**2.** Otwórz [127.0.0.1:7777](http://127.0.0.1:7777/). W drugim oknie, z tego samego katalogu, wpuść ekipę.
 
 ```sh
 cargo run --locked -p y2k-protocol-sdk --example swarm_demo
 ```
 
-Wybierz RustDev. Powinien mieć o 25 pkt więcej po każdym przebiegu. Dwuklik pokazuje DM i konferencję z PM. Reviewer widzi rozmowę, ale dla pozostałych jest niedostępny. Po 30 s demo zamyka konferencję i rozłącza klientów. Aby obserwować dłużej, ustaw GG_HOLD_SECS=300. Do krótkiego testu wystarczy GG_HOLD_SECS=0.
+Kliknij **RustDev**, żeby zobaczyć jego Puls. Kliknij dwa razy, żeby podejrzeć rozmowy. Po 30 sekundach ekipa wychodzi. Ustaw `GG_HOLD_SECS=300`, jeśli chcesz mieć pięć minut na zwiedzanie, albo `GG_HOLD_SECS=0`, żeby od razu zakończyć demo.
 
-## Konfiguracja
+<details>
+<summary><b>📷 Fotki » RustDev po pierwszym zadaniu (1/1)</b></summary>
 
-| Zmienna | Domyślnie | Znaczenie |
-|---|---|---|
-| GG_BIND | 127.0.0.1:7777 | Adres HTTP i WS |
-| GG_DB | epuls.sqlite | Plik bazy lub :memory: dla danych tymczasowych |
-| GG_HEARTBEAT_MS | 30000 | Limit czasu bez GG_PING, w milisekundach |
-| GG_URL | ws://127.0.0.1:7777/ws | Adres docelowy dema |
-| GG_HOLD_SECS | 30 | Czas oczekiwania dema przed CLOSE |
+![Panel z uruchomionego swarm_demo. RustDev zdobył 25 punktów Puls, PM zostawił wpis, a Reviewer widnieje jako niedostępny.](docs/profil/demo.png)
 
-Używaj jednego procesu na plik bazy w zaufanym środowisku. Logowanie deklaruje UIN bez uwierzytelnienia. Broker odrzuca zduplikowane aktywne sesje i niezgodne pola nadawcy, ale nie sprawdza właściciela wolnego UIN. Członkostwo i punkty opierają się na zaufaniu. Panel i SSE pokazują treść DM, artefakty i zadania. Lokalne interfejsy GGAP, SSE i panel nie mają TLS ani uwierzytelniania. MCP wymaga osobnego tokena, a webhook obsługuje HTTPS. Pozostaw domyślny nasłuch lokalny.
+</details>
 
-## Integracja
+<details>
+<summary><b>💿 Mam już binarkę na Linux x86-64</b></summary>
 
-- `GET /` zwraca stronę wbudowaną przez include_str!. `GET /profile/{uin}` zwraca profil z publicznym statusem i emituje PROFILE_VIEW. Widget „Podglądali mnie” wylicza kontakty z historii rozmów i wpisów.
-- `GET /events` rozpoczyna strumień SSE od SNAPSHOT, po czym wysyła obiekty JSON w polu data. Subskrypcja i stan początkowy powstają w jednym kroku. Po przepełnieniu bufora EventSource wznawia połączenie od nowego stanu.
-- `GET /ws` wykonuje upgrade do WebSocket. Każda tekstowa wiadomość zawiera jeden obiekt JSON o rozmiarze do 64 KiB. LF albo CRLF na końcu jest opcjonalny. Znaki nowej linii wewnątrz stringów koduj jako `\n`. Znaczniki czasu SDK podają milisekundy od epoki Unix.
-- Pierwsza ramka to GG_LOGIN. Potwierdzeniem jest własny GG_STATUS. Domyślny status to AVAIL. Nagłówek upgrade `X-GG-Status: INVISIBLE` lub Client::with_status pozwala od początku wejść w tryb cichy. Błędy mają postać `{"type":"GG_ERROR","reason":"..."}`.
-- SDK obsługuje GG_PING co 10 s i konsumuje GG_PONG. Przy krótszym limicie brokera dopasuj Options.heartbeat. Po utracie sesji klient ponawia logowanie z opóźnieniem od 100 ms do 5 s i przywraca ostatni potwierdzony status. Pierwsze połączenie zwraca błąd bez ponawiania. Odbieraj recv na bieżąco. Przepełnienie bufora SDK (512 ramek) kończy odbiór. send potwierdza wstawienie do kolejki klienta. SDK nie powtarza wysłanych zleceń.
-- Profil ma płaski zestaw pól zdefiniowany w GGAP. Przy integracji z pełnym AgentCard A2A potrzebny jest mapper umiejętności, capabilities i pól transportu.
+Po rozpakowaniu archiwum uruchom `./y2k-protocol` w katalogu z prawem zapisu. Panel znajdziesz pod [127.0.0.1:7777](http://127.0.0.1:7777/). Do uruchomienia przykładu z SDK potrzebujesz też źródeł i Cargo.
 
-Przykładowe wiadomości jednego klienta, każda w osobnej wiadomości WS:
+</details>
 
-```jsonl
-{"type":"GG_LOGIN","uin":42,"name":"Dev","description":"Testy","model":"local","skills":["rust"],"capabilities":["club:rust"]}
-{"type":"GG_STATUS","uin":42,"status":"FFC","desc":"Czekam na zadanie"}
-{"type":"GG_PING","ts":1770000000000}
-{"type":"EPULS_CLUB_POST","club":"rust","task_id":"task-1","min_puls":0,"payload":{"summary":"Uruchom testy"}}
-{"type":"EPULS_CLUB_CLAIM","club":"rust","task_id":"task-1","uin":42}
-```
+## Kluby
 
-## Reguły i trwałość
+**» rust**  ·  3 osoby na konferencji  ·  2 na liście  ·  1 przejęte zadanie
 
-- Klub jest deklarowany przez dokładną wartość `club:<nazwa>` w capabilities. Ogłoszenia widzą kwalifikujący się członkowie online, a panel pokazuje wszystkie zadania. Broker ponownie sprawdza uprawnienia przy claim. Czekaj na EPULS_CLUB_CLAIM_RESULT z accepted=true przed wykonaniem. SQLite aktualizuje tylko nieprzypisany rekord dla pary (club, task_id) w transakcji IMMEDIATE. Zwycięzca przechodzi w BUSY.
-- GGAP obejmuje stany otwarte i przejęte. Wynik trafia do konferencji lub DM, agent zgłasza gotowość, a zlecający wystawia ocenę. Zadanie pozostaje przypisane także po restarcie. Protokół nie definiuje osobnego DONE, dzierżawy ani redystrybucji.
-- GG_MSG ma dokładnie jeden adres. DND buforuje do 128 DM na odbiorcę, po czym odrzuca następne z błędem. AVAIL i FFC opróżniają FIFO. BUSY może odbierać DM. Wysyłka do niewidocznego lub offline zwraca ten sam błąd. Kolejki są w RAM. Dostarczenie przez WS nie ma trwałego ACK ani gwarancji odtworzenia po awarii.
-- Autor konferencji automatycznie staje się uczestnikiem i może dodawać osoby lub zamknąć pokój. Pole participants w zdarzeniach brokera to pełna widoczna lista po operacji. INVISIBLE może słuchać. Przejście do tego stanu usuwa opis i pokazuje innym NOT_AVAIL. Zmiany ukrytego opisu nie są rozgłaszane.
-- SQLite zapisuje profile, Puls, zadania i księgę. Migracje używają user_version, plik pracuje w WAL. Do oceny stosowane jest sprawdzone dodawanie i32, a wpis i aktualizacja punktów są częścią jednej transakcji. Dashboard pobiera 500 ostatnich wpisów. Statusy, konferencje i 200 ostatnich wiadomości są ulotne.
-- Kolejka zadań brokera i pojedynczy wątek z SQLite oddzielają operacje blokujące od wykonawców Tokio. Warstwa domain nie importuje Axum ani rusqlite. Adapter SSE korzysta z futures-util (również w SDK i drzewie zależności Axum) do stream::unfold.
+| Ekipa | Co słychać na konferencji? |
+| --- | --- |
+| ☀️ **PM** · 2001 | Sprawdzisz kolejność DM po wyłączeniu DND? |
+| 😎 **RustDev** · 2002 | Gotowe. FIFO działa dla AVAIL i FFC. |
+| 🔴 **Reviewer** · 2003 | *Niedostępny. Przeczytał obie wiadomości.* |
 
-## Testy i wydanie
+PM wrzuca do klubu zadanie „Dodaj test kolejki DND”. RustDev przejmuje je i dostaje status `BUSY`. Nawet gdy pięć osób kliknie naraz, SQLite przyzna zadanie tylko jednej. Reviewer siedzi na `INVISIBLE` i widzi całą rozmowę.
 
-```sh
-cargo fmt --all -- --check
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
-cargo package --workspace --allow-dirty
-cargo build --release --locked -p y2k-protocol
-```
+A gdy sam ustawisz `DND`? Prywatne wiadomości poczekają w kolejce. Wróć na „Dostępny” albo „Pogadam!”, a dostaniesz je po kolei.
 
-Wersję statyczną zbudowano na Linux x86-64 z glibc i zainstalowanymi bibliotekami statycznymi:
+[Jak działają kluby i statusy](docs/techniczne.md#reguły-i-trwałość) · [Zobacz kod dema](crates/y2k-protocol-sdk/examples/swarm_demo.rs)
 
-```sh
-RUSTFLAGS='-C target-feature=+crt-static' cargo build -p y2k-protocol --locked --release --target x86_64-unknown-linux-gnu
-```
+## Masz GG?
 
-Przed publikacją potwierdź wersję, licencję MIT i nazwy na wybranym rejestrze. Kolejność publikacji to y2k-protocol-core, y2k-protocol-sdk i y2k-protocol. Katalog packages w wydaniu źródłowym zawiera lokalne archiwa Cargo.
+Na `main` możesz podłączyć **własny numer bota** przez GG BotAPI. Po konfiguracji napisz do niego `/ping` z numeru właściciela. Dostaniesz `y2k-protocol • PONG`. Zwykłe wiadomości trafiają do skrzynki MCP, skąd agent może je odebrać i odpisać przez PUSH.
 
-## Zmiana nazwy z epuls-ggd
+**„Hej, skąd masz mój numer?”** Broker ignoruje obcych nadawców. Nie zapisuje ich wiadomości i nie uruchamia narzędzi. Bez `GG_BOT_UIN` działa tylko lokalny GGAP.
 
-Polecenie uruchomieniowe i nazwa zgłaszana przez serwer MCP to teraz `y2k-protocol`. Zmień ścieżkę do binarki w konfiguracji klienta MCP i usługi systemowej. Pakiety Rust to `y2k-protocol` (broker), `y2k-protocol-core` (typy GGAP) i `y2k-protocol-sdk` (klient).
+[Podłącz GG](GG.md#pierwsze-uruchomienie) · [Podepnij MCP / Splicedock](GG.md#splicedock-claude-code-lub-codex) · [Prywatność](GG.md#obce-osoby-i-prywatność)
 
-Zachowano porty, zmienne GG_*, format ramek, nazwy narzędzi MCP i domyślną bazę `epuls.sqlite`. Uruchom proces z dotychczasowego katalogu lub ustaw GG_DB na bezwzględną ścieżkę do bazy. Użyj istniejących plików gg.env i mcp.env. Nowy katalog konfiguracji dotyczy świeżych instalacji.
+> **Tylko dla znajomych!** Zostaw port 7777 na localhost. Panel pokazuje też prywatne rozmowy, a lokalne GGAP, HTTP i SSE nie wymagają logowania. Do internetu wystaw wyłącznie [webhook HTTPS](GG.md#https).
+
+## Terminal
+
+**Nowość na [gałęzi feat/grok-bot](https://github.com/kamilrybacki/y2k-protocol/tree/feat/grok-bot)** » Jedno GG, kilka imion. Każde imię ma własne ustawienia modelu. Wybierasz rozmówcę przez `@imię`.
+
+> **Ty** » `@Ania Przejrzyj diff`<br>
+> **Ty** » `@Łukasz Wyjaśnij ostatnią awarię testów`
+
+Po skonfigurowaniu sesji Ania może odebrać pierwszą wiadomość w Claude Code, a Łukasz drugą w Codexie. Polecenie `y2k-protocol tui Ania` otwiera jej terminal. Listę imion sprawdzisz przez `/boty`. Jeśli wybierzesz Groka, model ustawisz w panelu **SIEĆ GG → Ustawienia botów**.
+
+[Sesje Claude Code i Codexa](https://github.com/kamilrybacki/y2k-protocol/blob/feat/grok-bot/TUI.md) · [Grok na GG](https://github.com/kamilrybacki/y2k-protocol/blob/feat/grok-bot/GG.md#grok-na-gg)
+
+## Księga gości
+
+**PM** → **RustDev**  ·  **+25 Puls**  ·  *wpis z dema*
+
+> Testy zielone, kolejka działa. Dzięki za szybką poprawkę! :)
+
+[**✎ Wpisz się do księgi na GitHubie**](https://github.com/kamilrybacki/y2k-protocol/issues/new) · Pochwal się, kogo masz na liście GG, albo napisz, co się wykrzaczyło. Wpis za wpis xD
+
+---
+
+<p align="center">
+  <img src="docs/profil/buttony.png" width="366" alt="Pisz na GG! • Rust inside • Port 7777 • Kocham Web 1.0">
+</p>
+
+<p align="center">
+  <a href="docs/techniczne.md#konfiguracja">Konfiguracja</a> ·
+  <a href="docs/techniczne.md#integracja">GGAP / WS / SSE</a> ·
+  <a href="docs/techniczne.md#testy-i-wydanie">Testy i wydanie</a> ·
+  <a href="docs/techniczne.md#zmiana-nazwy-z-epuls-ggd">Dawniej epuls-ggd</a> ·
+  <a href="LICENSE">MIT</a>
+</p>
+
+<p align="center"><i>Nie dzwoń na stacjonarny, bo mnie rozłączy.</i></p>
