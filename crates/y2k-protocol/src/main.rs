@@ -4,7 +4,7 @@ use y2k_protocol::{
         botapi::BotApi,
         gg_hook,
         grok::{Grok, DEFAULT_MODEL},
-        mcp,
+        http_ui, mcp,
     },
     domain::gadu::Route,
     services::{gg_service::Bridge, grok_service::GrokBot},
@@ -99,6 +99,7 @@ async fn main() -> Result<()> {
         .parse()?;
     let hooks = tokio::net::TcpListener::bind(hook_bind).await?;
     let bridge = Bridge::attach(app.clone(), bot()?).await?;
+    let mut local = app.router().merge(mcp::router(bridge.clone(), key.clone()));
     let grok = if grok_enabled {
         if !bridge.api.configured() {
             return Err("GG_GROK requires BotAPI PUSH credentials".into());
@@ -108,13 +109,27 @@ async fn main() -> Result<()> {
             .parse::<u32>()?;
         let model = env::var("GG_GROK_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.into());
         let api_key = env::var("XAI_API_KEY").map_err(|_| "missing XAI_API_KEY")?;
-        let client = Grok::new(api_key, model)?;
+        let name = env::var("GG_BOT_NAME").unwrap_or_else(|_| "Ania".into());
+        let editable = env::var_os("GG_SETTINGS_TOKEN").is_some();
+        if editable {
+            let token = secret("GG_SETTINGS_TOKEN")?;
+            if token == key || token == hook || token == api_key {
+                return Err("use a separate GG_SETTINGS_TOKEN".into());
+            }
+            local = local.merge(http_ui::bot_settings(bridge.clone(), token));
+        }
+        bridge
+            .configure_bots(
+                y2k_protocol_core::json!([{"name":name,"model":model}]),
+                editable,
+            )
+            .await?;
+        let client = Grok::new(api_key)?;
         tracing::info!(daily_limit = limit, "Grok commands enabled for GG owner");
         Some(GrokBot::new(client, limit))
     } else {
         None
     };
-    let local = app.router().merge(mcp::router(bridge.clone(), key));
     tracing::info!(
         push_configured = bridge.api.configured(),
         "GG BotAPI hook on {hook_bind}. UI and MCP on {bind}"

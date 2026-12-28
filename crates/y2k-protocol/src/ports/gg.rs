@@ -10,7 +10,11 @@ pub trait Gateway: Send + Sync + 'static {
     fn status<'a>(&'a self, status: Status, desc: &'a str) -> Operation<'a>;
 }
 
-/// Only question text crosses this boundary. No BotAPI, MCP or address access.
+/// Only public profile settings and question text cross this boundary. No BotAPI, MCP or address access.
 pub trait Answerer: Send + Sync + 'static {
-    fn answer<'a>(&'a self, prompt: &'a str) -> BoxFuture<'a, Result<String, String>>;
+    fn answer<'a>(
+        &'a self,
+        profile: &'a crate::domain::bots::Profile,
+        prompt: &'a str,
+    ) -> BoxFuture<'a, Result<String, String>>;
 }

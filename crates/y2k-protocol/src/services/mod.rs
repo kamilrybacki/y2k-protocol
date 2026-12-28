@@ -18,6 +18,7 @@ pub struct Agent {
 }
 
 pub struct Broker {
+    bots: Option<(crate::domain::bots::Profiles, bool)>,
     bridge: Option<(crate::domain::gadu::Route, bool)>,
     events: tokio::sync::broadcast::Sender<String>,
     history: VecDeque<Frame>,
@@ -42,6 +43,7 @@ impl Broker {
         }
         Ok(Self {
             bridge: None,
+            bots: None,
             events: tokio::sync::broadcast::channel(256).0,
             history: VecDeque::new(),
             agents,

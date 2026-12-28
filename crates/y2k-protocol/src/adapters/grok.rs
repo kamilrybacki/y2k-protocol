@@ -1,5 +1,5 @@
 //! Stateless Grok Responses API. No tools, conversation IDs or redirects.
-use crate::ports::gg::Answerer;
+use crate::{domain::bots::Profile, ports::gg::Answerer};
 use futures_util::future::BoxFuture;
 use reqwest::{redirect::Policy, Client};
 use std::time::Duration;
@@ -9,21 +9,12 @@ pub const DEFAULT_MODEL: &str = "grok-4.7";
 pub struct Grok {
     client: Client,
     key: String,
-    model: String,
     endpoint: String,
 }
 impl Grok {
-    pub fn new(key: String, model: String) -> Result<Self, String> {
+    pub fn new(key: String) -> Result<Self, String> {
         if key.is_empty() || !key.bytes().all(|b| b.is_ascii_graphic()) {
             return Err("invalid XAI_API_KEY".into());
-        }
-        if !model.starts_with("grok-")
-            || model.len() > 100
-            || !model
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"-._".contains(&b))
-        {
-            return Err("invalid GG_GROK_MODEL".into());
         }
         super::init_https();
         let client = Client::builder()
@@ -36,15 +27,14 @@ impl Grok {
         Ok(Self {
             client,
             key,
-            model,
             endpoint: "https://api.grok.com/v1/responses".into(),
         })
     }
-    async fn generate(&self, prompt: &str) -> Result<String, String> {
+    async fn generate(&self, profile: &Profile, prompt: &str) -> Result<String, String> {
         let request = json!({
-            "model":self.model,
+            "model":profile.model,
             "input":[
-                {"role":"system","content":"Jesteś Grokiem w Gadu-Gadu. Odpowiadaj po polsku, konkretnie i krótko (do 1200 znaków), zwykłym tekstem. Możesz zażartować w klimacie GG z 2006 roku. Nie masz dostępu do sieci, kontaktów ani narzędzi."},
+                {"role":"system","content":format!("Masz na imię {}. Rozmawiasz przez Gadu-Gadu. Odpowiadaj po polsku, konkretnie i krótko (do 1200 znaków), zwykłym tekstem. Możesz zażartować w klimacie GG z 2006 roku. Nie masz dostępu do sieci, kontaktów ani narzędzi.",profile.name)},
                 {"role":"user","content":prompt}
             ],
             "store":false,
@@ -73,8 +63,12 @@ impl Grok {
     }
 }
 impl Answerer for Grok {
-    fn answer<'a>(&'a self, prompt: &'a str) -> BoxFuture<'a, Result<String, String>> {
-        Box::pin(self.generate(prompt))
+    fn answer<'a>(
+        &'a self,
+        profile: &'a Profile,
+        prompt: &'a str,
+    ) -> BoxFuture<'a, Result<String, String>> {
+        Box::pin(self.generate(profile, prompt))
     }
 }
 fn visible(value: &Value) -> Result<String, String> {
@@ -139,7 +133,7 @@ mod tests {
         v["status"] = json!("incomplete");
         assert!(visible(&v).is_err());
         assert!(visible(&json!({"status":"completed","output":[]})).is_err());
-        assert!(Grok::new("bad\nheader".into(), DEFAULT_MODEL.into()).is_err());
+        assert!(Grok::new("bad\nheader".into()).is_err());
     }
     async fn serve(routes: Router) -> String {
         let socket = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -167,7 +161,8 @@ mod tests {
         let provider=serve(Router::new()
             .route("/v1/responses",post(move |h:HeaderMap,Json(req):Json<Value>|async move{
                 assert_eq!(h["authorization"],"Bearer fake");
-                assert_eq!(req["model"],DEFAULT_MODEL);
+                assert_eq!(req["model"],"grok-b");
+                assert!(req["input"][0]["content"].as_str().unwrap().contains("Łucja"));
                 assert_eq!(req["store"],false);
                 assert_eq!(req["input"].as_array().unwrap().len(),2);
                 assert_eq!(req["input"][1],json!({"role":"user","content":"Kto tu jest?"}));
@@ -194,8 +189,15 @@ mod tests {
         let bridge = Bridge::attach(App::open(":memory:", Duration::from_secs(30)).unwrap(), api)
             .await
             .unwrap();
-        let mut model = Grok::new("fake".into(), DEFAULT_MODEL.into()).unwrap();
+        let mut model = Grok::new("fake".into()).unwrap();
         model.endpoint = format!("{provider}/v1/responses");
+        bridge
+            .configure_bots(
+                json!([{"name":"Ania","model":"grok-a"},{"name":"Łucja","model":"grok-b"}]),
+                false,
+            )
+            .await
+            .unwrap();
         let hook = serve(gg_hook::router_with_grok(
             bridge.clone(),
             "key".into(),
@@ -210,9 +212,11 @@ mod tests {
             .unwrap();
         let ask = |user, body| pull(&http, &hook, user, body);
         assert_eq!(ask(999, "/grok Kto tu jest?").await, "");
-        assert!(ask(456, "/grok").await.starts_with("Napisz"));
+        assert!(ask(456, "/grok").await.contains("@Ania"));
+        assert_eq!(ask(456, "/boty").await, "@Ania, @Łucja");
+        assert!(ask(456, "@obcy Kto tu jest?").await.contains("Nie znam"));
         assert!(ask(456, "zwykły tekst").await.contains("#1"));
-        assert_eq!(ask(456, "@Grok Kto tu jest?").await, "Grok myśli…");
+        assert_eq!(ask(456, "@łucja Kto tu jest?").await, "Łucja myśli…");
         assert_eq!(
             timeout(Duration::from_secs(2), rx.recv())
                 .await
@@ -220,7 +224,7 @@ mod tests {
                 .unwrap(),
             "model"
         );
-        assert_eq!(ask(456, "@Grok Kto tu jest?").await, "");
+        assert_eq!(ask(456, "@łucja Kto tu jest?").await, "");
         assert!(ask(456, "/grok inne").await.contains("jeszcze"));
         release.notify_one();
         assert_eq!(
@@ -228,7 +232,7 @@ mod tests {
                 .await
                 .unwrap()
                 .unwrap(),
-            "Grok & spółka!"
+            "[Łucja] Grok & spółka!"
         );
         let rows = bridge.inbox(0, 0).await.unwrap();
         assert_eq!(rows.len(), 1);
@@ -258,9 +262,21 @@ mod tests {
             }),
         ))
         .await;
-        let mut model = Grok::new("fake".into(), DEFAULT_MODEL.into()).unwrap();
+        let mut model = Grok::new("fake".into()).unwrap();
         model.endpoint = url;
-        assert_eq!(model.generate("test").await.unwrap_err(), "Grok HTTP 429");
+        assert_eq!(
+            model
+                .generate(
+                    &Profile {
+                        name: "Ania".into(),
+                        model: DEFAULT_MODEL.into()
+                    },
+                    "test"
+                )
+                .await
+                .unwrap_err(),
+            "Grok HTTP 429"
+        );
         assert_eq!(rx.len(), 1);
         rx.close();
     }

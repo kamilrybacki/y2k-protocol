@@ -272,7 +272,7 @@ fn pending_messages_are_bound_to_the_route_and_survive_restart() {
 #[tokio::test]
 async fn grok_disabled_never_delegates_to_mcp() {
     let f = Fixture::new().await;
-    assert_eq!(f.pull(GOOD, "/grok sekret").await, "Grok jest wyłączony.");
+    assert_eq!(f.pull(GOOD, "/grok sekret").await, "Boty AI są wyłączone.");
     assert!(f.bridge.inbox(0, 0).await.unwrap().is_empty());
 }
 
@@ -297,6 +297,84 @@ fn grok_quota_survives_restart_and_rolls_over_at_utc_midnight() {
         .unwrap();
     assert!(db.reserve_grok(route, 1).unwrap());
     assert!(!db.reserve_grok(route, 1).unwrap());
+    drop(db);
+    std::fs::remove_file(path).unwrap();
+}
+
+#[tokio::test]
+async fn named_bots_require_separate_token_and_reject_stale_edits() {
+    use y2k_protocol::adapters::http_ui;
+    let f = Fixture::new().await;
+    let initial = json!([{"name":"Ania","model":"grok-a"}]);
+    let changed = json!([{"name":"Łukasz","model":"grok-b"},{"name":"Anna","model":"grok-a"}]);
+    f.bridge
+        .configure_bots(initial.clone(), true)
+        .await
+        .unwrap();
+    let admin = "test-admin-token-separate-from-mcp";
+    let host = serve(http_ui::bot_settings(f.bridge.clone(), admin.into())).await;
+    let save = |token: &str, bots: &Value| {
+        f.http
+            .post(format!("{host}/settings/bots"))
+            .bearer_auth(token)
+            .header("content-type", "application/json")
+            .body(json!({"previous":initial,"bots":bots}).to_string())
+    };
+    assert_eq!(
+        save(TOKEN, &changed).send().await.unwrap().status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        save(admin, &json!([])).send().await.unwrap().status(),
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(f.bridge.summary().await.unwrap()["bots"], initial);
+    assert_eq!(
+        save(admin, &changed).send().await.unwrap().status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        save(admin, &initial).send().await.unwrap().status(),
+        StatusCode::CONFLICT
+    );
+    f.bridge.configure_bots(initial, false).await.unwrap();
+    let state = f.bridge.summary().await.unwrap();
+    assert_eq!(state["bots"], changed);
+    assert_eq!(state["editable"], false);
+    assert!(!state.to_string().contains(admin));
+    assert_eq!(
+        f.bridge
+            .profiles()
+            .await
+            .unwrap()
+            .lookup("łukasz")
+            .unwrap()
+            .model,
+        "grok-b"
+    );
+}
+
+#[test]
+fn named_bots_persist_per_gg_account() {
+    use y2k_protocol::{adapters::sqlite_repo::Sqlite, ports::repository::Repository};
+    let path = std::env::temp_dir().join(format!("y2k-bots-{}.sqlite", std::process::id()));
+    let file = path.to_str().unwrap();
+    let route = Route::new("123", "456").unwrap();
+    let list = json!([{"name":"Łucja","model":"grok-a"}]);
+    Sqlite::open(file)
+        .unwrap()
+        .save_bot_profiles(route, &list)
+        .unwrap();
+    let db = Sqlite::open(file).unwrap();
+    assert_eq!(db.bot_profiles(route).unwrap(), Some(list));
+    assert!(db
+        .bot_profiles(Route::new("123", "457").unwrap())
+        .unwrap()
+        .is_none());
+    assert!(db
+        .bot_profiles(Route::new("124", "456").unwrap())
+        .unwrap()
+        .is_none());
     drop(db);
     std::fs::remove_file(path).unwrap();
 }

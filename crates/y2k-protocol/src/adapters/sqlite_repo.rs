@@ -1,6 +1,6 @@
 use crate::domain::gadu::Route;
 use crate::ports::repository::{Repository, Result};
-use rusqlite::{params, Connection, TransactionBehavior};
+use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use y2k_protocol_core::{json, Value};
 use y2k_protocol_core::{serde_json, AgentProfile, Frame};
 
@@ -48,7 +48,10 @@ impl Sqlite {
         tx.execute_batch(
             "CREATE TABLE IF NOT EXISTS gg_grok_quota(
             bot INTEGER NOT NULL, owner INTEGER NOT NULL, day TEXT NOT NULL,
-            used INTEGER NOT NULL, PRIMARY KEY(bot,owner));",
+            used INTEGER NOT NULL, PRIMARY KEY(bot,owner));
+            CREATE TABLE IF NOT EXISTS gg_bot_profiles(
+            bot INTEGER NOT NULL, owner INTEGER NOT NULL, profiles TEXT NOT NULL,
+            PRIMARY KEY(bot,owner));",
         )
         .map_err(err)?;
         tx.execute(
@@ -61,6 +64,29 @@ impl Sqlite {
     }
 }
 impl Repository for Sqlite {
+    fn bot_profiles(&self, r: Route) -> Result<Option<Value>> {
+        let raw: Option<String> = self
+            .0
+            .query_row(
+                "SELECT profiles FROM gg_bot_profiles WHERE bot=?1 AND owner=?2",
+                params![r.bot, r.owner],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(err)?;
+        raw.map(|s| serde_json::from_str(&s).map_err(err))
+            .transpose()
+    }
+    fn save_bot_profiles(&self, r: Route, profiles: &Value) -> Result<()> {
+        self.0
+            .execute(
+                "INSERT INTO gg_bot_profiles(bot,owner,profiles) VALUES(?1,?2,?3)
+            ON CONFLICT(bot,owner) DO UPDATE SET profiles=excluded.profiles",
+                params![r.bot, r.owner, profiles.to_string()],
+            )
+            .map_err(err)?;
+        Ok(())
+    }
     fn reserve_grok(&self, r: Route, daily_limit: u32) -> Result<bool> {
         if daily_limit == 0 {
             return Ok(false);

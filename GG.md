@@ -26,15 +26,37 @@ W wydaniu źródłowym najpierw wykonaj `cargo build --locked --release -p y2k-p
 
 ## Grok na GG
 
-Jeden aktywowany numer wystarcza do korzystania z MCP i Groka. Pisz z numeru właściciela. Komendy działają na początku wiadomości, bez względu na wielkość liter.
+Jeden numer GG może obsługiwać do 12 botów. Każdy ma imię i własny identyfikator modelu. Imiona działają w wiadomościach i podpisach odpowiedzi. Nazwa kontaktu zapisana w komunikatorze oraz numer GG pozostają wspólne. Pisz z numeru właściciela.
 
 | Wiadomość | Działanie |
 | --- | --- |
 | `/ping` | Lokalny test webhooka bez kosztów modelu |
-| `/grok` | Krótka pomoc po włączeniu funkcji |
-| `@Grok Dlaczego DNS działa tylko w piątki?` | Jedno pytanie do Groka |
-| `/grok Wyjaśnij mi borrow checker na przykładzie pożyczania płyt CD.` | Ten sam tryb |
+| `/boty` | Lista imion, np. `@Ania, @Łucja` |
+| `@Ania` | Krótka pomoc dla tego bota |
+| `@Ania Dlaczego DNS działa tylko w piątki?` | Ania odpowiada z użyciem swojego modelu |
+| `@łucja Wyjaśnij borrow checker.` | Po dodaniu Łucji jej odpowiedź zacznie się od `[Łucja]` |
+| `/grok Cześć` lub `@grok Cześć` | Zgodność z poprzednią wersją. Odpowiada pierwszy bot z listy |
 | `Sprawdź ostatni build` | Zwykła skrzynka MCP |
+
+### Ustawienia botów
+
+W [panelu lokalnym](http://127.0.0.1:7777/) wybierz **SIEĆ GG → Ustawienia botów**. Zmień imię, wpisz model dostępny na swoim koncie xAI lub kliknij **Dodaj bota**. Zapis potwierdź wartością `GG_SETTINGS_TOKEN` z prywatnego pliku grok.env. Token jest przeznaczony tylko dla tego formularza. Zmiany dotyczą następnego pytania. Trwająca odpowiedź zachowuje poprzednie imię i model.
+
+![Ustawienia botów w panelu lokalnym na przykładowym numerze GG](docs/ustawienia-botow.png)
+
+- Pierwsze uruchomienie korzysta z `GG_BOT_NAME` (domyślnie Ania) i `GG_GROK_MODEL` (domyślnie grok-4.7). Po pierwszym zapisie panelu pierwszeństwo ma lista w SQLite dla danej pary numerów. Imiona i modele są widoczne w panelu, SSE oraz gg_info.
+- Imiona muszą być unikalne bez względu na wielkość liter. Dopuszczalne są litery, w tym polskie znaki, oraz łączniki, łącznie do 32 znaków. Zarezerwowane słowa to ping, grok i boty. Nieznane imię na początku wiadomości z @ zwraca podpowiedź i nie przekazuje wiadomości do MCP.
+- Każdy profil korzysta ze wspólnego klucza API Groka i limitu dziennego. Broker sprawdza składnię modelu z prefiksem `grok-`. Dostęp do danego modelu potwierdza dopiero odpowiedź API. Wpisuj wyłącznie publiczne identyfikatory modeli.
+
+**Aktualizacja starszej instalacji.** Bez `GG_SETTINGS_TOKEN` panel umożliwia podgląd. Nowy konfigurator generuje osobny token. Dla wcześniejszego grok.env uruchom poniższe polecenia w Bash, a następnie uruchom ponownie broker z wczytanymi gg.env i grok.env. Nie używaj klucza xAI, sekretu webhooka ani tokenu MCP do zapisu ustawień.
+
+```bash
+file="$HOME/.config/y2k-protocol/grok.env"
+if [[ -f "$file" ]] && ! grep -q '^export GG_SETTINGS_TOKEN=' "$file"; then
+  chmod 600 "$file"
+  printf '\nexport GG_SETTINGS_TOKEN=%s\n' "$(od -An -N32 -tx1 /dev/urandom | tr -d '[:space:]')" >> "$file"
+fi
+```
 
 ### Konfiguracja
 
@@ -52,16 +74,16 @@ umask 077
 ./target/release/y2k-protocol serve
 ```
 
-4. W panelu BotAPI ustaw adres PULL opisany w kroku 4 pierwszego uruchomienia. Sprawdź `/ping`, a potem `/grok Ile to 2+2?`. Doctor sprawdza tylko autoryzację GG. Pierwsze płatne wywołanie nastąpi po wysłaniu pytania.
+4. W panelu BotAPI ustaw adres PULL opisany w kroku 4 pierwszego uruchomienia. Sprawdź `/ping`, a potem `/boty` i np. `@Ania Ile to 2+2?`. Doctor sprawdza tylko autoryzację GG. Pierwsze płatne wywołanie nastąpi po wysłaniu pytania.
 5. Plik grok.env (0600) jest przeznaczony wyłącznie dla brokera. Klient MCP nadal dostaje tylko mcp.env. Aby wyłączyć Groka, uruchom broker z `GG_GROK=0` i bez klucza w środowisku.
 
 ### Jak to działa
 
-- Domyślnie Grok jest wyłączony. Sam klucz `XAI_API_KEY` go nie włącza. Obie komendy są zarezerwowane również przy wyłączonej funkcji. Zwykłe wiadomości nigdy nie trafiają do modelu z tego modułu.
-- Po weryfikacji webhooka, numerów, limitów i duplikatów broker rezerwuje jedno wywołanie. PULL od razu potwierdza „Grok myśli…”. [FAQ GG, punkt o czasie oczekiwania](https://boty.gg.pl/faq/) podaje limit 10 sekund. Odpowiedź wraca jako osobna wiadomość PUSH tylko do właściciela. Kolejne pytanie w trakcie generowania dostanie komunikat o zajętości.
-- Do [Responses API](https://docs.grok.com/developers/rest-api-reference/inference/responses) trafia tekst pytania z instrukcją systemową. Brak historii rozmowy, numerów w metadanych, narzędzi MCP i przeglądania sieci. Treść wpisaną po komendzie zobaczy dostawca. `store: false` wyłącza zapisywanie odpowiedzi do późniejszego pobrania przez API. Nie przesyłaj sekretów.
+- Domyślnie Grok jest wyłączony. Sam klucz `XAI_API_KEY` go nie włącza. Wiadomości zaczynające się od @ oraz /grok i /boty są zarezerwowane również przy wyłączonej funkcji. Zwykłe wiadomości nigdy nie trafiają do modelu z tego modułu.
+- Po weryfikacji webhooka, numerów, limitów i duplikatów broker rezerwuje jedno wywołanie. PULL od razu potwierdza np. „Ania myśli…”. [FAQ GG, punkt o czasie oczekiwania](https://boty.gg.pl/faq/) podaje limit 10 sekund. Odpowiedź wraca jako osobna wiadomość PUSH tylko do właściciela. Kolejne pytanie w trakcie generowania dostanie komunikat o zajętości.
+- Do [Responses API](https://docs.grok.com/developers/rest-api-reference/inference/responses) trafia identyfikator modelu, tekst pytania i instrukcja systemowa z imieniem bota. Brak historii rozmowy, numerów w metadanych, narzędzi MCP i przeglądania sieci. Treść wpisaną po komendzie zobaczy dostawca. `store: false` wyłącza zapisywanie odpowiedzi do późniejszego pobrania przez API. Nie przesyłaj sekretów.
 - Domyślny `GG_GROK_MODEL=grok-4.7`. Limit widocznej odpowiedzi to 768 tokenów, a tekst jest skracany do 4096 bajtów UTF-8. `GG_GROK_DAILY_LIMIT=30` ogranicza liczbę prób dla pary bot–właściciel na dzień UTC. Zero blokuje wywołania. To limit prób, a nie kwoty na fakturze. Błąd modelu również zużywa próbę.
-- SQLite zapisuje dla tej funkcji tylko licznik z datą i parą numerów. Pytanie oraz odpowiedź omijają skrzynkę MCP i SSE. Po 45 sekundach oczekiwania na Groka lub błędzie API broker próbuje wysłać krótki komunikat. Nie ma ponowień, trwałej kolejki ani gg_resolve dla tych komend. Restart w trakcie pracy może przerwać odpowiedź. Niepewne doręczenie PUSH jest sygnalizowane w logu bez treści.
+- SQLite zapisuje ustawienia profili oraz licznik z datą i parą numerów. Pytanie oraz odpowiedź omijają skrzynkę MCP i SSE. Po 45 sekundach oczekiwania na Groka lub błędzie API broker próbuje wysłać krótki komunikat. Nie ma ponowień, trwałej kolejki ani gg_resolve dla tych komend. Restart w trakcie pracy może przerwać odpowiedź. Niepewne doręczenie PUSH jest sygnalizowane w logu bez treści.
 
 ## HTTPS
 

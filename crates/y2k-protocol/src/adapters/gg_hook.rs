@@ -3,7 +3,7 @@ use crate::{
     domain::gadu::{message, Throttle},
     services::{
         gg_service::Bridge,
-        grok_service::{question, GrokBot},
+        grok_service::{command, GrokBot},
     },
 };
 use axum::{
@@ -86,11 +86,34 @@ async fn pull(State(h): State<Arc<Hook>>, Path(secret): Path<String>, req: Reque
     if body.trim() == "/ping" {
         return "y2k-protocol • PONG".into_response();
     }
-    if let Some(prompt) = question(body) {
-        return match &h.grok {
-            Some(bot) => bot.ask(&h.bridge, prompt).await.into_response(),
-            None => "Grok jest wyłączony.".into_response(),
-        };
+    if let Some((name, prompt)) = command(body) {
+        let listing = body.trim().eq_ignore_ascii_case("/boty");
+        if let Some(bot) = &h.grok {
+            let Ok(Some(profiles)) =
+                tokio::time::timeout(Duration::from_secs(1), h.bridge.profiles()).await
+            else {
+                return "Ustawienia botów są niedostępne.".into_response();
+            };
+            if listing {
+                return profiles.list().into_response();
+            }
+            if let Some(profile) = profiles.lookup(name) {
+                return bot
+                    .ask(&h.bridge, profile.clone(), prompt)
+                    .await
+                    .into_response();
+            }
+            if body.trim_start().starts_with('@') {
+                return format!(
+                    "Nie znam tego imienia. Dostępne boty to {}.",
+                    profiles.list()
+                )
+                .into_response();
+            }
+        } else if listing || name.eq_ignore_ascii_case("grok") || body.trim_start().starts_with('@')
+        {
+            return "Boty AI są wyłączone.".into_response();
+        }
     }
     match tokio::time::timeout(Duration::from_secs(4), h.bridge.receive(body.to_owned())).await {
         Ok(Ok(id)) => format!("Zapisano wiadomość #{id}.").into_response(),

@@ -18,7 +18,22 @@ for field in GG_BOT_LOGIN GG_BOT_PASSWORD; do
     exit 1
   fi
 done
-echo "Pytania /grok i @grok będą wysyłane do płatnego API Groka."
+name=Ania
+model=grok-4.7
+if [[ -t 0 ]]; then
+  read -r -p 'Imię pierwszego bota [Ania]: ' name
+  read -r -p 'Identyfikator modelu [grok-4.7]: ' model
+  name=${name:-Ania}
+  model=${model:-grok-4.7}
+  if [[ ! "$name" =~ ^[[:alpha:]]+(-[[:alpha:]]+)*$ || ${#name} -gt 32 ||
+        ! "$model" =~ ^grok-[a-zA-Z0-9._-]{1,95}$ ]] ||
+        grep -Eiq '^(grok|boty|ping)$' <<< "$name"; then
+    echo "Nieprawidłowe imię lub model. Sprawdź GG.md." >&2
+    exit 1
+  fi
+fi
+admin=$(od -An -N32 -tx1 /dev/urandom | tr -d '[:space:]')
+echo "Pytania do botów będą wysyłane do płatnego API Groka."
 read -rs -p 'Klucz API z https://console.x.ai/ (ukryty): ' key
 echo
 if [[ -z "$key" || "$key" =~ [[:space:]] ]]; then
@@ -28,8 +43,9 @@ fi
 set -C
 {
   printf 'export GG_GROK=1\nexport XAI_API_KEY=%q\n' "$key"
-  printf 'export GG_GROK_MODEL=grok-4.7\nexport GG_GROK_DAILY_LIMIT=30\n'
+  printf 'export GG_BOT_NAME=%q\nexport GG_GROK_MODEL=%q\n' "$name" "$model"
+  printf 'export GG_SETTINGS_TOKEN=%q\nexport GG_GROK_DAILY_LIMIT=30\n' "$admin"
 } > "$dir/grok.env"
-unset key
+unset key admin
 printf 'Wczytaj konfigurację w powłoce brokera i uruchom go ponownie.\nsource %q\nsource %q\n' "$dir/gg.env" "$dir/grok.env"
-echo 'Ustaw adres PULL według GG.md. Wyślij /ping, a potem /grok Co słychać?'
+echo 'Ustaw adres PULL według GG.md. Wyślij /ping, a potem /boty. Imiona i modele zmienisz w zakładce SIEĆ GG.'

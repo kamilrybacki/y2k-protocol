@@ -42,3 +42,46 @@ pub async fn events(State(app): State<App>) -> Result<Response, StatusCode> {
         .keep_alive(KeepAlive::default())
         .into_response())
 }
+
+use crate::{domain::bots::Profiles, services::gg_service::Bridge};
+use axum::{http::HeaderMap, routing::post, Router};
+
+/// Merged into the loopback dashboard only. The admin token is separate from MCP.
+pub fn bot_settings(bridge: Bridge, token: String) -> Router {
+    Router::new()
+        .route("/settings/bots", post(save_bots))
+        .layer(axum::extract::DefaultBodyLimit::max(16384))
+        .with_state((bridge, token))
+}
+async fn save_bots(
+    State((bridge, token)): State<(Bridge, String)>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    if token.is_empty()
+        || headers
+            .get("authorization")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|s| s.strip_prefix("Bearer "))
+            != Some(&token)
+    {
+        return (StatusCode::UNAUTHORIZED, "Sprawdź token ustawień.").into_response();
+    }
+    let profiles = match Profiles::parse(&body["bots"]) {
+        Ok(v) => v,
+        Err(e) => return (StatusCode::BAD_REQUEST, e).into_response(),
+    };
+    match bridge.edit_bots(body["previous"].clone(), profiles).await {
+        Ok(true) => StatusCode::NO_CONTENT.into_response(),
+        Ok(false) => (
+            StatusCode::CONFLICT,
+            "Ustawienia zmieniły się. Otwórz je ponownie.",
+        )
+            .into_response(),
+        Err(_) => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Nie udało się zapisać ustawień.",
+        )
+            .into_response(),
+    }
+}
