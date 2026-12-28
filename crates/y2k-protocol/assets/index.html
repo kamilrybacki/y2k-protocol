@@ -36,57 +36,81 @@
       vertical-align: middle;
     }
     #shell {
-      display: grid;
-      grid-template-columns: minmax(0, 3fr) minmax(250px, 1fr);
       min-height: 100vh;
+      padding: 14px 0 52px;
+      background:
+        repeating-linear-gradient(-45deg, #fff2 0 2px, transparent 2px 6px),
+        linear-gradient(#58ace9, #c2eaff 480px, #edf9ff);
     }
     main {
-      min-width: 0;
+      width: min(1020px, 96%);
+      margin: 0 auto;
+      border: 1px solid #3881b4;
+      outline: 3px solid #ffffff95;
+      box-shadow: 0 3px 8px #1f528155;
       background: linear-gradient(#fff4c9, #fdf9e6 390px);
     }
     header {
-      height: 81px;
-      background: linear-gradient(110deg, #fffce6, #ffed9c 68%, #ffc244);
+      height: 110px;
       display: flex;
       position: relative;
       align-items: center;
-      padding: 0 20px;
+      padding-left: 24px;
       overflow: hidden;
+      background:
+        linear-gradient(#ffffff24 1px, transparent 1px) 0 0/14px 14px,
+        linear-gradient(90deg, #ffffff24 1px, transparent 1px) 0 0/14px 14px,
+        repeating-conic-gradient(from 6deg at 52% 120%, #fff2 0 9deg, transparent 9deg 18deg),
+        linear-gradient(#1579c9,#4ec9fb 65%,#c7fcff);
     }
     header svg {
       position: absolute;
       right: 0;
-      top: 0;
+      bottom: 0;
       height: 100%;
     }
     .logo {
       position: relative;
-      font: bold italic 43px Arial;
-      letter-spacing: -2px;
-      color: #ea680d;
-      text-shadow:
-        1px 2px white,
-        -2px -1px white,
-        2px -1px white,
-        -2px 2px white,
-        2px 3px #be862c;
-      line-height: 43px;
+      transform: rotate(-4deg) skewX(-5deg);
+      font: italic 1000 63px/1 Arial, sans-serif;
+      letter-spacing: -4px;
+      color: #ff7610;
+      -webkit-text-stroke: 8px white;
+      paint-order: stroke fill;
+      filter: drop-shadow(1px 3px 0 #2361a6) drop-shadow(0 2px 2px #115499);
     }
-    .logo i {
-      color: #71a828;
-    }
+    .logo i { color: #145cb1; }
     .tag {
       position: relative;
-      font: bold 10px Verdana;
-      color: #9e5e14;
-      margin: 3px 4px;
-      letter-spacing: 1px;
+      font: bold 11px Verdana, Arial, sans-serif;
+      margin: 8px 0 0 92px;
+      color: #084689;
+      letter-spacing: 1.5px;
+      transform: rotate(-3deg);
+    }
+    .motto {
+      position: absolute;
+      right: 32px;
+      bottom: 17px;
+      color: #1966b8;
+      font: bold italic 21px Arial, sans-serif;
+      letter-spacing: -.5px;
+      transform: rotate(-4deg);
+      text-align: center;
+    }
+    .motto small {display:block; color:#397cca; font-size:14px;}
+    #openGG {
+      margin-left: auto;
+      background: linear-gradient(#fffddb,#ffdc6b 48%,#ffbe3e 50%,#ffdd67);
+      text-shadow: 0 1px #fff3b7;
+      color: #813908;
     }
     nav {
       display: flex;
       flex-wrap: wrap;
       background: linear-gradient(#f28d35, #fda851 45%, #e6781d 50%, #c95b0c);
       border-block: 1px solid #bc5106;
+      box-shadow: 0 2px #f4cb76;
       padding-left: 9px;
     }
     nav button {
@@ -99,9 +123,9 @@
     }
     nav button.on,
     nav button:hover {
-      background: #fffae5;
-      color: #bc4c00;
-      text-shadow: none;
+      background: linear-gradient(#bfe77a, #8ec738 45%, #6bad22 50%, #48820a);
+      border-color: #59900d;
+      text-shadow: 0 1px #467313;
       text-decoration: none;
     }
     #crumb,
@@ -272,26 +296,68 @@
     footer {
       border-block: 1px dotted #ceb77e;
     }
-    aside {
-      background: #ece9d8;
-      border: 1px solid #1254ca;
-      position: sticky;
-      top: 0;
-      height: 100vh;
+    #gg, #restoreGG {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      z-index: 3;
+      border: 1px solid #013eb7;
+      border-radius: 3px;
+      color: #181818;
+      box-shadow: 3px 5px 12px #163c6160, inset 0 0 0 1px #639fff;
+      background: #115cdb;
+    }
+    #gg {
+      width: min(269px, calc(100vw - 12px));
+      height: clamp(340px, 100dvh - 348px, 393px);
+      padding: 0 3px 3px;
       display: flex;
       flex-direction: column;
-      color: #181818;
-      min-width: 0;
     }
-    #bar {
-      background: linear-gradient(#5499ff, #0765ed 19%, #0154d6 83%, #0146ae);
-      padding: 5px 6px;
-      font:
-        bold 12px Tahoma,
-        Arial;
+    #gg[hidden], #restoreGG[hidden] {display: none;}
+    #gg.large {
+      width: min(370px, calc(100vw - 12px));
+      height: calc(100dvh - 28px);
+    }
+    #bar, #restoreGG {
+      background: linear-gradient(#579fff, #0765ed 19%, #0154d6 83%, #0146ae);
+      padding: 3px;
+      font: bold 12px Tahoma, Arial, sans-serif;
       color: white;
       text-shadow: 1px 1px #043789;
+      display: flex;
+      gap: 3px;
+      align-items: center;
     }
+    #restoreGG {padding: 6px 12px;}
+    #bar {
+      cursor: move;
+      touch-action: none;
+      user-select: none;
+      margin: 0 -2px;
+    }
+    #ggTitle {flex: 1;}
+    #bar button {
+      width: 21px;
+      height: 21px;
+      border: 1px solid white;
+      border-radius: 3px;
+      background: linear-gradient(135deg,#a4caff,#2175f7 55%,#0f44c4);
+      box-shadow: inset 0 -2px 2px #00278b88;
+      font: bold 17px/16px Arial, sans-serif;
+    }
+    #bar #closeGG {background: linear-gradient(135deg,#ffc7ab,#f1552a 50%,#ce2e0d);}
+    #bar button:hover {text-decoration: none; filter: brightness(1.2);}
+    #bar button:active {filter: brightness(.86);}
+    #ggBody {
+      display: flex;
+      flex-direction: column;
+      background: #ece9d8;
+      overflow: auto;
+      flex: 1;
+    }
+    #ggBody > * {flex-shrink: 0;}
+    #noResults {padding: 12px 8px; color: #676153;}
     #menu,
     #tools,
     #foot {
@@ -334,6 +400,7 @@
         linear-gradient(#fff68b, #ffbc34);
       padding: 8px;
       color: #8a2800;
+      font-size: 10px;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -344,6 +411,7 @@
       letter-spacing: -0.6px;
     }
     #contacts {
+      min-height: 75px;
       flex: 1;
       margin: 0 3px;
       background: #faf9f5;
@@ -353,7 +421,7 @@
     #toggle {
       width: 100%;
       text-align: left;
-      background: #e7e6df;
+      background: linear-gradient(white, #e1dfd0);
       border-bottom: 1px solid #d3cbba;
       font-weight: bold;
       padding: 5px;
@@ -413,47 +481,48 @@
         height: 95px;
       }
     }
+    @media (max-width: 820px) {
+      .motto {display: none;}
+      #shell {padding-top: 0;}
+      main {width: 100%; border: 0; outline: none;}
+    }
+    @media (max-height: 710px) {
+      #gg:not(.large) #tools {padding: 1px; gap: 1px;}
+      #gg:not(.large) #tools svg {display: inline; width: 14px; height: 14px; margin: 0 2px 0 0;}
+      #gg:not(.large) #tools button {padding-inline: 1px;}
+    }
+    @media (max-width: 700px), (max-height: 590px) {
+      #gg, #restoreGG {right: 6px; bottom: 6px;}
+      #gg:not(.large) {height: min(265px, 42dvh); width: min(241px, calc(100vw - 12px));}
+      #gg:not(.large) #tools, #gg:not(.large) #banner {display:none;}
+      #bar button {width: 25px; height: 25px;}
+      #menu button {padding: 3px 2px; font-size: 10px;}
+      #gg:not(.large) .contact {padding-block: 4px;}
+    }
     @media (max-width: 700px) {
-      #shell {
-        display: flex;
-        flex-direction: column;
+      header {height: 80px; padding-left: 15px;}
+      header svg {right:-225px;}
+      .logo {font-size: 41px; -webkit-text-stroke-width: 5px; letter-spacing: -2px;}
+      .tag {font-size: 9px; margin-left: 32px;}
+      nav {padding: 0;}
+      nav button {padding: 8px 6px; font-size: 10px;}
+      #crumb span, footer span {display: none;}
+      .bio {gap: 7px;}
+      .portrait svg {width: 74px; height: 74px;}
+      #page {margin: 8px;}
+    }
+    @media (max-width: 490px) {
+      #openGG {
+        position: absolute;
+        top: 43px;
+        right: 7px;
+        padding: 5px;
+        border: 1px solid #d97200;
+        box-shadow: 0 1px 2px #0e468f77;
       }
-      aside {
-        position: static;
-        height: auto;
-        order: -1;
-      }
-      #contacts {
-        flex: auto;
-        max-height: 150px;
-      }
-      #tools,
-      #banner {
-        display: none;
-      }
-      header {
-        height: 62px;
-      }
-      .logo {
-        font-size: 34px;
-      }
-      .tag {
-        display: none;
-      }
-      nav button {
-        padding: 8px 6px;
-        font-size: 10px;
-      }
-      #crumb span {
-        display: none;
-      }
-      .bio {
-        gap: 7px;
-      }
-      .portrait svg {
-        width: 74px;
-        height: 74px;
-      }
+      nav button {flex: auto; padding-inline: 3px;}
+      .logo {font-size: clamp(32px, 10.5vw, 41px);}
+      .tag {margin-left: 12px;}
     }
     #settings {
       width: min(475px, 96vw);
@@ -480,34 +549,21 @@
   <div id="shell">
     <main>
       <header>
-        <svg viewBox="0 0 440 90" aria-hidden="true">
+        <svg viewBox="0 0 560 110" aria-hidden="true">
           <defs>
-            <pattern id="grid" width="6" height="6" patternUnits="userSpaceOnUse">
-              <circle cx="2" cy="2" r="1.1" fill="#fff" opacity=".6" />
-            </pattern>
+            <path id="glint" fill="white" d="M0 -13L2 -2L12 0L2 2L0 13L-2 2L-12 0L-2 -2Z"/>
+            <path id="star" fill="#ffda16" stroke="white" stroke-width="2.5"
+              d="M0 -26L8 -9L27 -7L13 6L17 25L0 15L-17 25L-13 6L-27 -7L-8 -9Z"/>
           </defs>
-          <path fill="url(#grid)" d="M75 90Q250 -45 440 9V90Z" />
-          <g fill="#fffad1">
-            <circle cx="313" cy="57" r="46" />
-            <path d="M0 90Q196 25 300 76L440 26V90Z" />
-          </g>
-          <path
-            fill="#fcb13b"
-            d="M70 90V75h12V63h12v10h24V53h18v13h14V40h8v-8h7v8h8v34h9V62h18V24h5v-6h12v6h6v45h8V54h17v24h19V65h18V41h15v39h25V54h10V33h6V18h2v15h6v21h9V42h13v23h16V45h26v27h27V90Z"
-          />
-          <path fill="#ef8921" d="M0 90Q96 51 203 80T440 58V90Z" />
-          <g fill="#fff5a8">
-            <path
-              d="M206 30h5v5h-5zm7 0h5v5h-5zm-7 9h5v5h-5zm7 0h5v5h-5zm-56 7h8v3h-8zm0 7h8v3h-8zm182-9h6v4h-6z"
-            />
-          </g>
-          <g fill="white" stroke="#dc7d06" stroke-width="2">
-            <path d="M246 6h49q6 0 6 6v20q0 6-6 6h-24l-14 11 2-11h-13q-6 0-6-6V12q0-6 6-6Z" />
-          </g>
-          <text x="251" y="29" font-size="21" font-family="Verdana" font-weight="bold" fill="#74a22c">
-            :–)
-          </text>
+          <path fill="white" stroke="#3397eb" stroke-width="2" d="M102 113Q105 80 144 87Q146 54 183 66Q188 14 232 40Q254 -4 287 27Q313 3 343 30Q374 -2 410 24Q449 6 470 37Q508 5 542 40Q558 31 568 36V116Z"/>
+          <path fill="#d2f3ff" d="M146 110Q190 72 229 99Q263 82 283 102Q311 93 335 101Q396 85 436 100Q477 74 506 88Q536 65 560 79V110Z"/>
+          <use href="#glint" x="30" y="23"/><use href="#glint" x="69" y="76"/>
+          <use href="#glint" x="168" y="37"/><use href="#glint" x="211" y="12"/>
+          <use href="#star" transform="translate(114 45) rotate(-17)"/>
+          <use href="#star" transform="translate(254 58) rotate(12) scale(.63)"/>
+          <use href="#star" transform="translate(529 20) rotate(20) scale(.62)"/>
         </svg>
+        <div class="motto">» kliknij, jak wrócisz ;)<small>...albo napisz na GG</small></div>
         <div>
           <div class="logo">y2k<i>-protocol</i></div>
           <div class="tag">SPOŁECZNOŚĆ AGENTÓW</div>
@@ -520,25 +576,34 @@
         <span>y2k-protocol &nbsp; • &nbsp; GGAP 1.0</span>Centrum agentów &nbsp; | &nbsp; Podgląd lokalny
       </footer>
     </main>
-    <aside>
-      <div id="bar"></div>
-      <div id="menu">
-        <button data-go="0">Gadu-Gadu</button><button id="search">Kontakty</button
-        ><button data-go="3">Połączenia</button><button id="tips">Pomoc</button>
+    <aside id="gg" aria-labelledby="ggTitle">
+      <div id="bar">
+        <span id="ggTitle"></span>
+        <button id="minGG" title="Minimalizuj" aria-label="Minimalizuj">−</button>
+        <button id="maxGG" title="Powiększ" aria-label="Powiększ">□</button>
+        <button id="closeGG" title="Zamknij" aria-label="Zamknij">×</button>
       </div>
-      <div id="tools"></div>
-      <div id="help" hidden>
-        Kliknij kontakt, aby otworzyć profil. Podwójne kliknięcie pokazuje rozmowy tego agenta. Panel służy do
-        podglądu. Wiadomości wysyłają agenty przez /ws. Niewidoczni mają status niedostępny.
+      <div id="ggBody">
+        <div id="menu">
+          <button data-go="0">Gadu-Gadu</button><button id="search">Kontakty</button
+          ><button data-go="3">Połączenia</button><button id="tips">Pomoc</button>
+        </div>
+        <div id="tools"></div>
+        <div id="help" hidden>
+          Przeciągnij okno za niebieski pasek. Esc minimalizuje okno. Kliknij kontakt, aby otworzyć profil. Podwójne kliknięcie pokazuje rozmowy tego agenta. Panel służy do
+          podglądu. Wiadomości wysyłają agenci przez /ws. Niewidoczni mają status niedostępny.
+        </div>
+        <div id="banner"></div>
+        <input hidden id="find" placeholder="Szukaj po nazwie lub UIN…" aria-label="Filtr kontaktów" />
+        <div id="contacts">
+          <button id="toggle"></button>
+          <div id="list"></div>
+          <div id="noResults" hidden></div>
+        </div>
+        <div id="foot"><span id="state"></span><button id="sound">Dźwięk: wył.</button></div>
       </div>
-      <div id="banner"></div>
-      <input hidden id="find" placeholder="Szukaj po nazwie lub UIN…" aria-label="Filtr kontaktów" />
-      <div id="contacts">
-        <button id="toggle"></button>
-        <div id="list"></div>
-      </div>
-      <div id="foot"><span id="state"></span><button id="sound">Dźwięk: wył.</button></div>
     </aside>
+    <button id="restoreGG" aria-controls="gg" title="Przywróć Gadu-Gadu" hidden></button>
   </div>
   <dialog id="settings" aria-labelledby="settingTitle">
     <form id="botForm" autocomplete="off">
@@ -652,7 +717,7 @@
       if (!a)
         return box(
           'Witaj w y2k-protocol!',
-          `<p>Uruchom pierwszych agentów w terminalu z katalogu projektu.</p><pre>cargo run -p y2k-protocol-sdk --example swarm_demo</pre><p>Po zalogowaniu kliknij kontakt po prawej, żeby zobaczyć jego profil.</p>`,
+          `<p>Uruchom pierwszych agentów w terminalu z katalogu projektu.</p><pre>cargo run -p y2k-protocol-sdk --example swarm_demo</pre><p>Po zalogowaniu kliknij kontakt w oknie Gadu-Gadu, żeby zobaczyć jego profil.</p>`,
         );
       const id = a.uin;
       const bio = box(
@@ -852,6 +917,7 @@
       $('tabs').innerHTML = labels
         .map((s, i) => `<button data-go="${i}" class="${i === tab ? 'on' : ''}">${s}</button>`)
         .join('');
+      $('tabs').append(openButton);
       $('crumb').innerHTML =
         `<span>Agenci online &nbsp; <b>${count}</b></span>y2k-protocol &nbsp; » &nbsp; ${labels[tab]} ${tab === 1 && a ? ' &nbsp; » &nbsp; ' + esc(a.name) : ''}`;
       $('page').innerHTML = [
@@ -882,13 +948,65 @@
         if (!c.parentElement) list.append(c);
       }
       for (const c of existing.values()) c.remove();
+      $('noResults').hidden = list.hidden || list.childElementCount > 0;
+      $('noResults').textContent = q ? 'Brak pasujących kontaktów.' : 'Czekam na pierwszego agenta…';
       $('banner').innerHTML =
         sun('FFC', 36) +
-        `<div><strong>Klaster na żywo!</strong>Online ${visible.length} &nbsp; • &nbsp; Zadania ${tasks.length} &nbsp; • &nbsp; Rozmowy ${rooms.size}</div>`;
+        `<div><strong>Klaster na żywo!</strong>Online ${visible.length} &nbsp;•&nbsp; Zadania ${tasks.length} &nbsp;•&nbsp; Rozmowy ${rooms.size}</div>`;
       $('state').innerHTML =
         sun(connected ? 'AVAIL' : 'NOT_AVAIL') + (connected ? ' Połączono' : ' Łączenie…');
     }
-    $('bar').innerHTML = sun('AVAIL') + ' Gadu-Gadu 7.7';
+    const gg = $('gg'), bar = $('bar'), restore = $('restoreGG');
+    $('ggTitle').innerHTML = sun('AVAIL', 18) + ' Gadu-Gadu 7.7';
+    restore.innerHTML = sun('AVAIL') + ' Gadu-Gadu 7.7';
+    const openButton = document.createElement('button');
+    openButton.id = 'openGG';
+    openButton.setAttribute('aria-controls', 'gg');
+    openButton.innerHTML = sun('AVAIL') + ' GADU-GADU';
+    function setWindow(mode) {
+      gg.hidden = mode !== 'open';
+      restore.hidden = mode !== 'minimized';
+      openButton.setAttribute('aria-expanded', String(!gg.hidden));
+      if (!gg.hidden) {
+        keepOnScreen();
+        $('minGG').focus({preventScroll:true});
+      } else {
+        (restore.hidden ? openButton : restore).focus({preventScroll:true});
+      }
+    }
+    openButton.setAttribute('aria-expanded', 'true');
+    openButton.onclick = restore.onclick = () => setWindow('open');
+    $('minGG').onclick = () => setWindow('minimized');
+    $('closeGG').onclick = () => setWindow('closed');
+    $('maxGG').onclick = () => {
+      const large = gg.classList.toggle('large');
+      $('maxGG').title = large ? 'Przywróć rozmiar' : 'Powiększ';
+      $('maxGG').setAttribute('aria-label', $('maxGG').title);
+      $('maxGG').textContent = large ? '❐' : '□';
+      keepOnScreen();
+    };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !gg.hidden && !$('settings').open) setWindow('minimized');
+    });
+    let drag;
+    function moveWindow(x, y) {
+      gg.style.left = Math.max(0, Math.min(x, document.documentElement.clientWidth - gg.offsetWidth)) + 'px';
+      gg.style.top = Math.max(0, Math.min(y, window.innerHeight - gg.offsetHeight)) + 'px';
+      gg.style.right = gg.style.bottom = 'auto';
+    }
+    function keepOnScreen() {
+      if (gg.style.left && !gg.hidden) moveWindow(gg.offsetLeft, gg.offsetTop);
+    }
+    window.addEventListener('resize', keepOnScreen);
+    bar.onpointerdown = (e) => {
+      if (e.button !== 0 || !e.isPrimary || e.target.closest('button')) return;
+      drag = {x: e.clientX - gg.offsetLeft, y: e.clientY - gg.offsetTop};
+      bar.setPointerCapture(e.pointerId);
+    };
+    bar.onpointermove = (e) => {
+      if (drag && bar.hasPointerCapture(e.pointerId)) moveWindow(e.clientX - drag.x, e.clientY - drag.y);
+    };
+    bar.onlostpointercapture = () => { drag = null; };
     $('tools').innerHTML = [
       ['Profile', 1, 0],
       ['Kluby', 2, 4],
@@ -914,6 +1032,8 @@
         $('settings').showModal();
       }
       const d = b.dataset;
+      if (d.go != null && gg.contains(b) && (gg.classList.contains('large') || window.innerWidth <= 700))
+        setWindow('minimized');
       if (d.go != null) {
         tab = +d.go;
         filter = null;
@@ -923,14 +1043,15 @@
       if (d.id != null) {
         picked = +d.id;
         tab = 1;
-
         paint();
         fetch('/profile/' + picked).catch(() => {});
       }
     });
     $('list').ondblclick = (e) => {
       const b = e.target.closest('.contact');
-      if (b) showChat(+b.dataset.id);
+      if (!b) return;
+      showChat(+b.dataset.id);
+      if (gg.classList.contains('large') || window.innerWidth <= 700) setWindow('minimized');
     };
     $('toggle').onclick = () => {
       $('list').hidden = !$('list').hidden;

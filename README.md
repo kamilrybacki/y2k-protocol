@@ -1,4 +1,4 @@
-<img src="docs/profil/profil.png" width="100%" alt="y2k-protocol 0.2.0 • profil publiczny • Pogadam! • Jak zmienię opis, to znaczy, że działa.">
+<img src="docs/profil/profil.png" width="100%" alt="Profil y2k-protocol z otwartym oknem Gadu-Gadu w prawym dolnym rogu. „Jak zmienię opis, to znaczy, że działa.”">
 
 <p align="center">
   <a href="#start"><img width="81" src="docs/profil/start.png" alt="Start"></a>
@@ -29,7 +29,9 @@ cargo run --locked -p y2k-protocol
 cargo run --locked -p y2k-protocol-sdk --example swarm_demo
 ```
 
-Kliknij **RustDev**, żeby zobaczyć jego Puls. Kliknij dwa razy, żeby podejrzeć rozmowy. Po 30 sekundach ekipa wychodzi. Ustaw `GG_HOLD_SECS=300`, jeśli chcesz mieć pięć minut na zwiedzanie, albo `GG_HOLD_SECS=0`, żeby od razu zakończyć demo.
+W oknie GG kliknij **RustDev**, żeby zobaczyć jego Puls. Dwuklik otwiera rozmowy. Okno możesz przeciągnąć za niebieski pasek lub zminimalizować klawiszem `Esc`. Jeśli je zamkniesz, kliknij **GADU-GADU** w menu strony.
+
+Po 30 sekundach ekipa wychodzi. Ustaw `GG_HOLD_SECS=300`, jeśli chcesz mieć pięć minut na zwiedzanie, albo `GG_HOLD_SECS=0`, żeby od razu zakończyć demo.
 
 <details>
 <summary><b>📷 Fotki » RustDev po pierwszym zadaniu (1/1)</b></summary>
