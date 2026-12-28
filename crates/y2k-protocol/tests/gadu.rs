@@ -268,3 +268,35 @@ fn pending_messages_are_bound_to_the_route_and_survive_restart() {
     drop(db);
     std::fs::remove_file(path).unwrap();
 }
+
+#[tokio::test]
+async fn grok_disabled_never_delegates_to_mcp() {
+    let f = Fixture::new().await;
+    assert_eq!(f.pull(GOOD, "/grok sekret").await, "Grok jest wyłączony.");
+    assert!(f.bridge.inbox(0, 0).await.unwrap().is_empty());
+}
+
+#[test]
+fn grok_quota_survives_restart_and_rolls_over_at_utc_midnight() {
+    use y2k_protocol::{adapters::sqlite_repo::Sqlite, ports::repository::Repository};
+    let path = std::env::temp_dir().join(format!("y2k-quota-{}.sqlite", std::process::id()));
+    let file = path.to_str().unwrap();
+    let route = Route::new("123", "456").unwrap();
+    let db = Sqlite::open(file).unwrap();
+    assert!(!db.reserve_grok(route, 0).unwrap());
+    assert!(db.reserve_grok(route, 1).unwrap());
+    drop(db);
+    let db = Sqlite::open(file).unwrap();
+    assert!(!db.reserve_grok(route, 1).unwrap());
+    assert!(db
+        .reserve_grok(Route::new("123", "457").unwrap(), 1)
+        .unwrap());
+    rusqlite::Connection::open(file)
+        .unwrap()
+        .execute("UPDATE gg_grok_quota SET day=date('now','-1 day')", [])
+        .unwrap();
+    assert!(db.reserve_grok(route, 1).unwrap());
+    assert!(!db.reserve_grok(route, 1).unwrap());
+    drop(db);
+    std::fs::remove_file(path).unwrap();
+}

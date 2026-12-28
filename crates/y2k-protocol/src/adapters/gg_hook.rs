@@ -1,7 +1,10 @@
 //! Dedicated endpoint for a trusted loopback proxy or IP-filtered native TLS.
 use crate::{
     domain::gadu::{message, Throttle},
-    services::gg_service::Bridge,
+    services::{
+        gg_service::Bridge,
+        grok_service::{question, GrokBot},
+    },
 };
 use axum::{
     body::to_bytes,
@@ -24,14 +27,24 @@ struct Hook {
     secret: String,
     source: IpAddr,
     throttle: Mutex<Throttle>,
+    grok: Option<GrokBot>,
 }
 pub fn router(bridge: Bridge, secret: String, source: IpAddr) -> Router {
+    router_with_grok(bridge, secret, source, None)
+}
+pub fn router_with_grok(
+    bridge: Bridge,
+    secret: String,
+    source: IpAddr,
+    grok: Option<GrokBot>,
+) -> Router {
     Router::new()
         .route("/gg/{secret}", post(pull))
         .with_state(Arc::new(Hook {
             bridge,
             secret,
             source,
+            grok,
             throttle: Mutex::new(Throttle::default()),
         }))
 }
@@ -72,6 +85,12 @@ async fn pull(State(h): State<Arc<Hook>>, Path(secret): Path<String>, req: Reque
     }
     if body.trim() == "/ping" {
         return "y2k-protocol • PONG".into_response();
+    }
+    if let Some(prompt) = question(body) {
+        return match &h.grok {
+            Some(bot) => bot.ask(&h.bridge, prompt).await.into_response(),
+            None => "Grok jest wyłączony.".into_response(),
+        };
     }
     match tokio::time::timeout(Duration::from_secs(4), h.bridge.receive(body.to_owned())).await {
         Ok(Ok(id)) => format!("Zapisano wiadomość #{id}.").into_response(),

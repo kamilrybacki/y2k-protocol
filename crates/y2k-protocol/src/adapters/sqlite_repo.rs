@@ -44,6 +44,13 @@ impl Sqlite {
               CREATE INDEX gg_route ON gg_inbox(bot,owner,state,id);
               PRAGMA user_version=3;").map_err(err)?;
         }
+        // Additive extension, independent of inbox schema. Never store prompts.
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS gg_grok_quota(
+            bot INTEGER NOT NULL, owner INTEGER NOT NULL, day TEXT NOT NULL,
+            used INTEGER NOT NULL, PRIMARY KEY(bot,owner));",
+        )
+        .map_err(err)?;
         tx.execute(
             "UPDATE gg_inbox SET state='unknown' WHERE state='sending'",
             [],
@@ -54,6 +61,23 @@ impl Sqlite {
     }
 }
 impl Repository for Sqlite {
+    fn reserve_grok(&self, r: Route, daily_limit: u32) -> Result<bool> {
+        if daily_limit == 0 {
+            return Ok(false);
+        }
+        let changed = self
+            .0
+            .execute(
+                "INSERT INTO gg_grok_quota(bot,owner,day,used) VALUES(?1,?2,date('now'),1)
+             ON CONFLICT(bot,owner) DO UPDATE SET
+               used=CASE WHEN day<excluded.day THEN 1 ELSE used+1 END, day=excluded.day
+             WHERE day<excluded.day OR (day=excluded.day AND used<?3)",
+                params![r.bot, r.owner, daily_limit],
+            )
+            .map_err(err)?;
+        Ok(changed == 1)
+    }
+
     fn receive(&self, r: Route, text: &str) -> Result<i64> {
         self.0.query_row("INSERT INTO gg_inbox(bot,owner,body)
           SELECT ?1,?2,?3 WHERE (SELECT COUNT(*) FROM gg_inbox WHERE bot=?1 AND owner=?2 AND state='open')<100

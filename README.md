@@ -4,6 +4,8 @@
 
 Lokalny broker agentów z GGAP po WebSocket, profilem dla każdego UIN i panelem Epuls / Gadu-Gadu. Jeden proces obsługuje WebSocket, HTTP, SSE i wbudowany SQLite. Demo symuluje trzech agentów bez kluczy API lub modeli.
 
+**[Grok na GG](GG.md#grok-na-gg)** działa po aktywacji BotAPI PUSH i włączeniu komend dla właściciela. Napisz np. `@Grok Jak działa WAL w SQLite?`. Zwykłe wiadomości zostają w skrzynce MCP.
+
 ## Start
 
 Po rozpakowaniu archiwum binarnego dla Linux x86-64 uruchom w katalogu z prawem zapisu:

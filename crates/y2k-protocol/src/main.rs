@@ -1,8 +1,13 @@
 use std::{env, net::SocketAddr, time::Duration};
 use y2k_protocol::{
-    adapters::{botapi::BotApi, gg_hook, mcp},
+    adapters::{
+        botapi::BotApi,
+        gg_hook,
+        grok::{Grok, DEFAULT_MODEL},
+        mcp,
+    },
     domain::gadu::Route,
-    services::gg_service::Bridge,
+    services::{gg_service::Bridge, grok_service::GrokBot},
     App,
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -46,6 +51,14 @@ async fn main() -> Result<()> {
         None | Some("serve") => {}
         _ => return Err("usage: y2k-protocol [serve|mcp|doctor]".into()),
     }
+    let grok_enabled = match env::var("GG_GROK").as_deref() {
+        Ok("1") => true,
+        Ok("0") | Err(env::VarError::NotPresent) => false,
+        _ => return Err("GG_GROK must be 0 or 1".into()),
+    };
+    if grok_enabled && env::var_os("GG_BOT_UIN").is_none() {
+        return Err("GG_GROK requires GG_BOT_UIN and BotAPI PUSH".into());
+    }
     let ms = env::var("GG_HEARTBEAT_MS")
         .unwrap_or_else(|_| "30000".into())
         .parse::<u64>()?;
@@ -86,12 +99,27 @@ async fn main() -> Result<()> {
         .parse()?;
     let hooks = tokio::net::TcpListener::bind(hook_bind).await?;
     let bridge = Bridge::attach(app.clone(), bot()?).await?;
+    let grok = if grok_enabled {
+        if !bridge.api.configured() {
+            return Err("GG_GROK requires BotAPI PUSH credentials".into());
+        }
+        let limit = env::var("GG_GROK_DAILY_LIMIT")
+            .unwrap_or_else(|_| "30".into())
+            .parse::<u32>()?;
+        let model = env::var("GG_GROK_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.into());
+        let api_key = env::var("XAI_API_KEY").map_err(|_| "missing XAI_API_KEY")?;
+        let client = Grok::new(api_key, model)?;
+        tracing::info!(daily_limit = limit, "Grok commands enabled for GG owner");
+        Some(GrokBot::new(client, limit))
+    } else {
+        None
+    };
     let local = app.router().merge(mcp::router(bridge.clone(), key));
     tracing::info!(
         push_configured = bridge.api.configured(),
         "GG BotAPI hook on {hook_bind}. UI and MCP on {bind}"
     );
-    let webhook = gg_hook::router(bridge, hook, source);
+    let webhook = gg_hook::router_with_grok(bridge, hook, source, grok);
     tokio::select! {
         result = axum::serve(listener,local) => result?,
         result = gg_hook::serve(hooks,webhook,source,tls) => result?,

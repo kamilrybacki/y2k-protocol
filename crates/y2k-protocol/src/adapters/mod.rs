@@ -1,5 +1,6 @@
 pub mod botapi;
 pub mod gg_hook;
+pub mod grok;
 pub mod http_ui;
 pub mod mcp;
 pub mod sqlite_repo;

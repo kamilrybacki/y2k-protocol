@@ -9,3 +9,8 @@ pub trait Gateway: Send + Sync + 'static {
     fn send<'a>(&'a self, text: &'a str) -> Operation<'a>;
     fn status<'a>(&'a self, status: Status, desc: &'a str) -> Operation<'a>;
 }
+
+/// Only question text crosses this boundary. No BotAPI, MCP or address access.
+pub trait Answerer: Send + Sync + 'static {
+    fn answer<'a>(&'a self, prompt: &'a str) -> BoxFuture<'a, Result<String, String>>;
+}
