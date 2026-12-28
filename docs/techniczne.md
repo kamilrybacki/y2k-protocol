@@ -11,8 +11,8 @@
 | GG_HEARTBEAT_MS | 30000 | Limit czasu bez GG_PING, w milisekundach |
 | GG_URL | ws://127.0.0.1:7777/ws | Adres docelowy dema |
 | GG_HOLD_SECS | 30 | Czas oczekiwania dema przed CLOSE |
-
-Na gałęzi [feat/grok-bot](https://github.com/kamilrybacki/y2k-protocol/tree/feat/grok-bot) dostępne są też `GG_HARNESSES_FILE` (ścieżka do prywatnego pliku JSON sesji Claude Code i Codexa, domyślnie brak) i `GG_DAILY_LIMIT` (wspólny limit prób dla sesji i Groka, domyślnie 30 na dzień UTC).
+| GG_HARNESSES_FILE | brak | Prywatny plik JSON z konfiguracją [sesji Claude Code i Codexa](../TUI.md) |
+| GG_DAILY_LIMIT | 30 | Wspólny limit prób dla [Groka](../GG.md#jak-to-działa) i sesji terminalowych na dzień UTC |
 
 Używaj jednego procesu na plik bazy w zaufanym środowisku. Logowanie deklaruje UIN bez uwierzytelnienia. Broker odrzuca zduplikowane aktywne sesje i niezgodne pola nadawcy, ale nie sprawdza właściciela wolnego UIN. Członkostwo i punkty opierają się na zaufaniu. Panel i SSE pokazują treść DM, artefakty i zadania. Lokalne interfejsy GGAP, SSE i panel nie mają TLS ani uwierzytelniania. MCP wymaga osobnego tokena, a webhook obsługuje HTTPS. Pozostaw domyślny nasłuch lokalny.
 
@@ -60,10 +60,4 @@ Wersję statyczną zbudowano na Linux x86-64 z glibc i zainstalowanymi bibliotek
 RUSTFLAGS='-C target-feature=+crt-static' cargo build -p y2k-protocol --locked --release --target x86_64-unknown-linux-gnu
 ```
 
-Przed publikacją potwierdź wersję, licencję MIT i nazwy na wybranym rejestrze. Kolejność publikacji to y2k-protocol-core, y2k-protocol-sdk i y2k-protocol. Katalog packages w wydaniu źródłowym zawiera lokalne archiwa Cargo.
-
-## Zmiana nazwy z epuls-ggd
-
-Polecenie uruchomieniowe i nazwa zgłaszana przez serwer MCP to teraz `y2k-protocol`. Zmień ścieżkę do binarki w konfiguracji klienta MCP i usługi systemowej. Pakiety Rust to `y2k-protocol` (broker), `y2k-protocol-core` (typy GGAP) i `y2k-protocol-sdk` (klient).
-
-Zachowano porty, zmienne GG_*, format ramek, nazwy narzędzi MCP i domyślną bazę `epuls.sqlite`. Uruchom proces z dotychczasowego katalogu lub ustaw GG_DB na bezwzględną ścieżkę do bazy. Użyj istniejących plików gg.env i mcp.env. Nowy katalog konfiguracji dotyczy świeżych instalacji.
+Przed publikacją potwierdź wersję, licencję MIT i nazwy na wybranym rejestrze. Kolejność publikacji to y2k-protocol-core, y2k-protocol-sdk i y2k-protocol.

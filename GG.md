@@ -1,8 +1,10 @@
 # Gadu-Gadu i MCP • y2k-protocol 0.2.0
 
-Z prywatnego GG piszesz do drugiego numeru zarejestrowanego jako bot. GG wysyła webhook do y2k-protocol. Broker sprawdza nadawcę, zapisuje wiadomość w SQLite i od razu potwierdza zapis. Agent korzystający z MCP może odebrać treść, przygotować odpowiedź i wysłać ją z numeru bota przez GG BotAPI.
+Z prywatnego GG piszesz do drugiego numeru zarejestrowanego jako bot. GG wysyła webhook do y2k-protocol. Broker sprawdza nadawcę, zapisuje zwykłą wiadomość w SQLite i od razu potwierdza zapis. Agent korzystający z MCP może odebrać treść, przygotować odpowiedź i wysłać ją z numeru bota przez GG BotAPI.
 
 Każda instancja obsługuje jedną parę bot–właściciel. Numer bota i numer prywatny są niezależne od UIN lokalnych klientów GGAP. Współdzielenie liczby nie daje dostępu. Zmiana statusu bota jest jawna. Lokalny klient GGAP nie może sam wysłać wiadomości na zewnątrz.
+
+Dla agentów programistycznych zobacz [sesje Claude Code i Codexa](TUI.md). Możesz pominąć konfigurację Groka.
 
 ## Pierwsze uruchomienie
 
@@ -23,6 +25,67 @@ W wydaniu źródłowym najpierw wykonaj `cargo build --locked --release -p y2k-p
 4. W panelu BotAPI ustaw adres skryptu PULL na `https://gg.twoja-domena.pl/gg/<GG_HOOK_SECRET>`. Wstaw swój host i wartość z gg.env bez nawiasów. Nie wpisuj parametrów from ani to. Adres jest sekretem. Unikaj przekierowań i rejestrowania ścieżki w logach.
 5. Z numeru właściciela wyślij do bota `/ping`. Oczekiwany tekst to „y2k-protocol • PONG”. Ta komenda nie wchodzi do kolejki. Następnie napisz zwykłą wiadomość, np. „Sprawdź ostatni build”. Powinno pojawić się potwierdzenie z ID. W [panelu](http://127.0.0.1:7777/) przejdź do zakładki SIEĆ GG.
 6. Podłącz MCP. Sprawdź gg_check, gg_inbox, a następnie ręcznie zaakceptuj gg_reply dla odebranego ID. Potwierdź wynik w aplikacji GG. Akceptacja przez API nie stanowi potwierdzenia odczytu.
+
+## Grok na GG
+
+Jeden numer GG może obsługiwać do 12 botów Groka oraz do 12 osobnych sesji terminalowych. Każdy ma imię i własny identyfikator modelu. Imiona działają w wiadomościach i podpisach odpowiedzi. Nazwa kontaktu zapisana w komunikatorze oraz numer GG pozostają wspólne. Pisz z numeru właściciela.
+
+| Wiadomość | Działanie |
+| --- | --- |
+| `/ping` | Lokalny test webhooka bez kosztów modelu |
+| `/boty` | Lista imion, np. `@Ania, @Łucja` |
+| `@Ania` | Krótka pomoc dla tego bota |
+| `@Ania Dlaczego DNS działa tylko w piątki?` | Ania odpowiada z użyciem swojego modelu |
+| `@łucja Wyjaśnij borrow checker.` | Po dodaniu Łucji jej odpowiedź zacznie się od `[Łucja]` |
+| `/grok Cześć` lub `@grok Cześć` | Odpowiada pierwszy bot Groka z listy |
+| `Sprawdź ostatni build` | Zwykła skrzynka MCP |
+
+### Ustawienia botów
+
+W [panelu lokalnym](http://127.0.0.1:7777/) wybierz **SIEĆ GG → Ustawienia botów**. Zmień imię, wpisz model dostępny na swoim koncie xAI lub kliknij **Dodaj bota**. Zapis potwierdź wartością `GG_SETTINGS_TOKEN` z prywatnego pliku grok.env. Token jest przeznaczony tylko dla tego formularza. Zmiany dotyczą następnego pytania. Bot kończy bieżącą odpowiedź z imieniem i modelem wybranymi w chwili przyjęcia pytania.
+
+![Ustawienia botów w panelu lokalnym na przykładowym numerze GG](docs/ustawienia-botow.png)
+
+- Pierwsze uruchomienie korzysta z `GG_BOT_NAME` (domyślnie Ania) i `GG_GROK_MODEL` (domyślnie grok-4.7). Po pierwszym zapisie panelu pierwszeństwo ma lista w SQLite dla danej pary numerów. Imiona i modele są widoczne w panelu, SSE oraz gg_info.
+- Imiona muszą być unikalne bez względu na wielkość liter. Dopuszczalne są litery, w tym polskie znaki, oraz łączniki, łącznie do 32 znaków. Zarezerwowane słowa to ping, grok i boty. Nieznane imię na początku wiadomości z @ zwraca podpowiedź i nie przekazuje wiadomości do MCP.
+- Każdy profil korzysta ze wspólnego klucza API Groka i limitu dziennego. Broker sprawdza składnię modelu z prefiksem `grok-`. Dostęp do danego modelu potwierdza dopiero odpowiedź API. Wpisuj wyłącznie publiczne identyfikatory modeli.
+
+**Dostęp do ustawień.** Skrypt `setup-grok.sh` generuje osobny token `GG_SETTINGS_TOKEN`. Bez niego panel pozwala tylko przeglądać ustawienia. Jeśli samodzielnie tworzysz plik grok.env, możesz dodać do niego token poniższym poleceniem w Bash. Następnie wczytaj gg.env i grok.env i uruchom ponownie broker. Do zapisu ustawień nie używaj klucza xAI, sekretu webhooka ani tokenu MCP.
+
+```bash
+file="$HOME/.config/y2k-protocol/grok.env"
+if [[ -f "$file" ]] && ! grep -q '^export GG_SETTINGS_TOKEN=' "$file"; then
+  chmod 600 "$file"
+  printf '\nexport GG_SETTINGS_TOKEN=%s\n' "$(od -An -N32 -tx1 /dev/urandom | tr -d '[:space:]')" >> "$file"
+fi
+```
+
+### Konfiguracja
+
+1. Przygotuj osobny numer i przejdź [rejestrację GG BotAPI](https://boty.gg.pl/rejestracja/). Formularz wymaga m.in. kodu z obrazka i aktywacji e-mail. Skrypt nie tworzy kont. Konieczne są dane PUSH z BotAPI i publiczny adres HTTPS dla webhooka. Szczegóły w sekcji [HTTPS](#https).
+2. Przygotuj klucz do [API Groka](https://console.x.ai/). To usługa płatna. Ustaw budżet po stronie dostawcy. Nie przesyłaj klucza przez GG.
+3. Uruchom w katalogu repozytorium poniższe polecenia. Skrypt wykorzysta istniejący gg.env albo wywoła setup-gg.sh. W trybie samego odbioru uzupełnij dane PUSH w gg.env przed włączeniem Groka. Przed uruchomieniem zatrzymaj działającą instancję `serve`.
+
+```bash
+cargo build --locked --release -p y2k-protocol
+./scripts/setup-grok.sh
+source "$HOME/.config/y2k-protocol/gg.env"
+source "$HOME/.config/y2k-protocol/grok.env"
+umask 077
+./target/release/y2k-protocol doctor
+./target/release/y2k-protocol serve
+```
+
+4. W panelu BotAPI ustaw adres PULL opisany w kroku 4 pierwszego uruchomienia. Sprawdź `/ping`, a potem `/boty` i np. `@Ania Ile to 2+2?`. Doctor sprawdza tylko autoryzację GG. Pierwsze płatne wywołanie nastąpi po wysłaniu pytania.
+5. Plik grok.env (0600) jest przeznaczony wyłącznie dla brokera. Klient MCP dostaje tylko mcp.env. Aby wyłączyć Groka, uruchom broker z `GG_GROK=0` i bez klucza w środowisku.
+
+### Jak to działa
+
+- Domyślnie Grok jest wyłączony. Sam klucz `XAI_API_KEY` go nie włącza. Broker rozpoznaje wiadomości zaczynające się od @ oraz komendy /grok i /boty. Sesje terminalowe obsługują własne imiona niezależnie od włączenia Groka. Zwykłe wiadomości trafiają do skrzynki MCP.
+- Po weryfikacji webhooka, numerów, limitów i duplikatów broker rezerwuje jedno wywołanie. PULL od razu potwierdza np. „Ania myśli…”. [FAQ GG, punkt o czasie oczekiwania](https://boty.gg.pl/faq/) podaje limit 10 sekund. Odpowiedź wraca jako osobna wiadomość PUSH tylko do właściciela. Kolejne pytanie w trakcie generowania dostanie komunikat o zajętości.
+- Do [Responses API](https://docs.grok.com/developers/rest-api-reference/inference/responses) trafia identyfikator modelu, tekst pytania i instrukcja systemowa z imieniem bota. Brak historii rozmowy, numerów w metadanych, narzędzi MCP i przeglądania sieci. Treść wpisaną po komendzie zobaczy dostawca. `store: false` wyłącza zapisywanie odpowiedzi do późniejszego pobrania przez API. Nie przesyłaj sekretów.
+- Domyślny `GG_GROK_MODEL=grok-4.7`. Limit widocznej odpowiedzi to 768 tokenów, a tekst jest skracany do 4096 bajtów UTF-8. Grok i sesje terminalowe dzielą limit prób dla pary bot–właściciel na dzień UTC. Broker odczytuje `GG_DAILY_LIMIT`, a w razie braku tej zmiennej używa `GG_GROK_DAILY_LIMIT` z grok.env (domyślnie 30). Zero blokuje wywołania. Koszty kontroluj osobno u dostawcy. Błąd modelu również zużywa próbę.
+- SQLite zapisuje ustawienia profili oraz licznik z datą i parą numerów. Pytanie oraz odpowiedź omijają skrzynkę MCP i SSE. Po 45 sekundach oczekiwania na Groka lub błędzie API broker próbuje wysłać krótki komunikat. Nie ma ponowień, trwałej kolejki ani gg_resolve dla tych komend. Restart w trakcie pracy może przerwać odpowiedź. Niepewne doręczenie PUSH jest sygnalizowane w logu bez treści.
 
 ## HTTPS
 
@@ -80,7 +143,7 @@ MCP udostępnia narzędzia. Do odbierania w tle potrzebny jest działający klie
 - Dla innego nadawcy zwraca pusty HTTP 200. Nie generuje treści, nie zapisuje numeru ani tekstu, nie uruchamia narzędzi, nie wysyła zdarzenia SSE i nie zużywa limitu właściciela. To filtr w brokerze, nie blokada numeru po stronie operatora. Zachowanie klienta GG przy pustym wyniku wymaga testu na żywo.
 - Limit dla właściciela wynosi 10 zaakceptowanych żądań na 60 sekund, wliczając /ping. Powtórzenie tekstu po obcięciu białych znaków w ciągu 10 s jest pomijane. Filtr jest w pamięci, resetuje się po restarcie i nie gwarantuje deduplikacji po awarii. Maksymalny tekst ma 4096 bajtów, limit skrzynki to 100 otwartych pozycji.
 - Skrzynka GG w pliku SQLite jest jawna i nie ma automatycznego usuwania historii. Ogranicz dostęp do pliku, WAL i kopii. Panel widzi jedynie liczniki, numer bota i konfigurację PUSH. Wyraźnie delegowane streszczenia są widoczne w klubie i lokalnym panelu. Nie wysyłaj tam sekretów.
-- Przed PUSH broker rezerwuje wpis. Niepewna odpowiedź lub restart w stanie sending wymaga sprawdzenia w komunikatorze i gg_resolve. Nie ponawiaj automatycznie gg_send. Wiadomości GG nie są automatycznie wykonywane.
+- Przed PUSH przez gg_reply broker rezerwuje wpis. Niepewna odpowiedź lub restart w stanie sending wymaga sprawdzenia w komunikatorze i gg_resolve. Nie ponawiaj automatycznie gg_send. Komendy Groka mają oddzielną ścieżkę opisaną powyżej.
 - Botmaster jest wywoływany wyłącznie po HTTPS, bez automatycznych przekierowań, z nowym tokenem dla każdej wysyłki. Akceptowane są wyłącznie hosty botapi.gadu-gadu.pl i numeryczne warianty botapi-N-… w tej domenie. Błędne lub nieznane adresy kończą operację.
 
 ## Źródła i zakres testów
@@ -89,8 +152,4 @@ MCP udostępnia narzędzia. Do odbierania w tle potrzebny jest działający klie
 
 Do testów użyto lokalnego odpowiednika Botmastera i prywatnych danych testowych. Skrypt setup nie rejestruje bota, nie akceptuje warunków serwisu i nie wysyła wiadomości. Dopiero test na własnej parze numerów potwierdzi dostępność operatora i dostarczenie.
 
-W obu archiwach jest opcjonalny test integracyjny. Z zainstalowanym pakietem Python mcp uruchom `python scripts/check-mcp.py ./y2k-protocol`. Test wymaga wolnych portów lokalnych 13777 i 13778. Korzysta wyłącznie z loopback i tymczasowej skrzynki.
-
-## Dotychczasowe instalacje
-
-Przy aktualizacji z epuls-ggd możesz nadal wczytać konfigurację z `~/.config/epuls-ggd/gg.env` oraz `~/.config/epuls-ggd/mcp.env`. Pomiń ponowne generowanie sekretów. Adres webhooka i token MCP pozostają ważne. Zmień polecenie klienta stdio na `y2k-protocol mcp`.
+Aby wykonać opcjonalny test integracyjny, zainstaluj pakiet Pythona `mcp` i uruchom `python scripts/check-mcp.py ./y2k-protocol`. Test wymaga wolnych portów lokalnych 13777 i 13778. Korzysta wyłącznie z loopback i tymczasowej skrzynki.

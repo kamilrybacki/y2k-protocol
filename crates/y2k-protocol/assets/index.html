@@ -455,6 +455,27 @@
         height: 74px;
       }
     }
+    #settings {
+      width: min(475px, 96vw);
+      padding: 3px;
+      color: #50422d;
+      border: 1px solid #9a773a;
+      background: #fffef4;
+      box-shadow: 3px 3px #68441955;
+    }
+    #settings::backdrop { background: #60461555; }
+    #settings input {
+      padding: 4px;
+      border: 1px solid #bca878;
+      width: 100%;
+      background: white;
+    }
+    #settings label {display:block; font-weight:bold;}
+    .fields {display:grid; grid-template-columns: 3fr 4fr 42px; gap:9px; align-items:end; margin:7px 0;}
+    #settings .remove {color:#b2481e; height:23px;}
+    #saveError {color:#ad3300; font-weight:bold;}
+    #settings .actions {display:flex; align-items:baseline; gap:16px; justify-content:end;}
+    #botRows {max-height:42vh; overflow-y:auto;}
   </style>
   <div id="shell">
     <main>
@@ -519,6 +540,24 @@
       <div id="foot"><span id="state"></span><button id="sound">Dźwięk: wył.</button></div>
     </aside>
   </div>
+  <dialog id="settings" aria-labelledby="settingTitle">
+    <form id="botForm" autocomplete="off">
+      <h2 id="settingTitle">Ustawienia botów</h2>
+      <div class="content">
+        Podaj imię i identyfikator modelu dostępnego na Twoim koncie xAI.
+        Pierwszy bot odbiera też wiadomości do @grok.
+        <div id="botRows"></div>
+        <button type="button" class="link" id="addBot">+ Dodaj bota</button>
+        <p><label>Token ustawień <input id="adminToken" type="password" required autocomplete="off"></label>
+          <small>GG_SETTINGS_TOKEN z konfiguracji brokera. Token służy wyłącznie do zapisu.</small></p>
+        <div id="saveError" role="alert"></div>
+        <div class="actions">
+          <button type="button" id="cancelBot" class="link">Anuluj</button>
+          <button type="submit" class="action" id="saveBot">Zapisz ustawienia</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
   <script>
     'use strict';
     const $ = (id) => document.getElementById(id);
@@ -723,10 +762,79 @@
       return html.includes('<section>') ? html : html + box('Rozmowy', blank('Brak wiadomości.'));
     }
     let bridge = null;
+    let previousBots;
+    function terminals() {
+      if (!bridge.sessions?.length) return '';
+      return box('Sesje terminalowe',bridge.sessions.map(s => {
+        const onDemand = s.status === 'ON_DEMAND';
+        const state = onDemand ? 'Połączenie na żądanie' :
+          s.status === 'BUSY' ? 'Obsługuje wiadomość GG' : s.status === 'AVAIL' ? 'Kanał połączony' : 'Kanał offline';
+        return row(avatar({avatar_seed:s.name},38) +
+          `<div class="fill"><b>@${esc(s.name)}</b> &nbsp; ${esc(s.harness)}<br>
+           ${onDemand ? glyph(3) : sun(s.status)} &nbsp;${state}</div>
+           <div><small>Model w konfiguracji</small><br><b>${esc(s.model)}</b></div>`);
+      }).join('') + '<p>Wyślij /boty w GG. Ustawienia sesji zmienisz lokalnie w pliku GG_HARNESSES_FILE.</p>',
+      bridge.sessions.length + ' / 12');
+    }
+    function botPanel() {
+      if (!bridge.bots) return '';
+      return box('Boty Groka', bridge.bots.map((bot,i) => row(
+        avatar({avatar_seed: bot.name},38) +
+        `<div class="fill"><b>${esc(bot.name)}</b> ${i ? '' : '<small> • domyślny</small>'}<br>
+        <span class="chip">@${esc(bot.name)}</span></div>
+        <div><small>Model</small><br><b>${esc(bot.model)}</b></div>`
+      )).join('') +
+        '<p>Wyślij <b>/boty</b> na numer GG ' + esc(bridge.bot) + ', aby zobaczyć listę imion.</p>' +
+        (bridge.editable ? '<button id="editBots" class="action">Ustawienia botów</button>' :
+         '<small>Aby włączyć edycję, ustaw GG_SETTINGS_TOKEN w brokerze.</small>'),bridge.bots.length + ' / 12');
+    }
+    function syncRows() {
+      const rows = $('botRows').children;
+      $('addBot').disabled = rows.length >= 12;
+      for (const r of rows) r.querySelector('button').disabled = rows.length === 1;
+    }
+    function addRow(bot) {
+      const div = document.createElement('div');
+      div.className = 'fields';
+      div.innerHTML = `<label>Imię<input class="botName" required maxlength="32" value="${esc(bot.name)}"></label>
+        <label>Model<input class="botModel" required maxlength="100" value="${esc(bot.model)}"></label>
+        <button type="button" class="remove">Usuń</button>`;
+      div.querySelector('button').onclick = () => { div.remove(); syncRows(); };
+      $('botRows').append(div);
+      syncRows();
+      return div;
+    }
+    $('addBot').onclick = () => addRow({name:'',model:$('botRows').querySelector('.botModel').value}).querySelector('input').focus();
+    $('cancelBot').onclick = () => $('settings').close();
+    $('settings').onclose = () => { $('adminToken').value = ''; };
+    $('botForm').onsubmit = async e => {
+      e.preventDefault();
+      const bots = [...$('botRows').children].map(r => ({
+        name:r.querySelector('.botName').value.trim(), model:r.querySelector('.botModel').value.trim()
+      }));
+      $('saveBot').disabled = true;
+      $('saveError').textContent = '';
+      try {
+        const res = await fetch('/settings/bots', {
+          method:'POST', redirect:'error', mode:'same-origin',
+          headers:{'Content-Type':'application/json','Authorization':'Bearer ' + $('adminToken').value.trim()},
+          body:JSON.stringify({bots,previous:previousBots})
+        });
+        if (!res.ok) {
+          $('saveError').textContent = await res.text() || 'Nie udało się zapisać ustawień.';
+          return;
+        }
+        $('settings').close();
+      } catch {
+        $('saveError').textContent = 'Sprawdź połączenie z brokerem.';
+      } finally {
+        $('saveBot').disabled = false;
+      }
+    };
     function network() {
       if (!bridge) return box('Sieć Gadu-Gadu', blank('Tryb lokalny GGAP. Aby połączyć bota, skonfiguruj GG_BOT_UIN i pozostałe zmienne opisane w GG.md.'));
       const c = bridge.counts;
-      return box('Bot GG • ' + esc(bridge.bot),
+      return terminals() + botPanel() + box('Bot GG • ' + esc(bridge.bot),
         '<b>Odbiór PULL</b> &nbsp; skonfigurowany' +
         '<p><b>Wysyłka PUSH</b> &nbsp; ' + (bridge.push ? 'dane ustawione' : 'brak danych BotAPI') + '</p>' +
         '<p>Stan konfiguracji. Autoryzację sprawdzisz przez gg_check.</p>') +
@@ -798,6 +906,13 @@
     document.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
+      if (b.id === 'editBots') {
+        previousBots = bridge.bots;
+        $('botRows').replaceChildren();
+        previousBots.forEach(addRow);
+        $('saveError').textContent = '';
+        $('settings').showModal();
+      }
       const d = b.dataset;
       if (d.go != null) {
         tab = +d.go;

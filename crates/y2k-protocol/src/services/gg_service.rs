@@ -1,4 +1,5 @@
 use super::*;
+use crate::domain::bots::Profiles;
 use crate::{ports::gg::Gateway, App};
 use std::sync::Arc;
 use tokio::sync::watch;
@@ -9,9 +10,14 @@ impl Broker {
         let Some((r, push)) = self.bridge else {
             return Ok(Value::Null);
         };
-        Ok(json!({"type":"GG_BRIDGE","bot":r.bot,"push":push,"counts":self.repo.counts(r)?}))
+        Ok(
+            json!({"type":"GG_BRIDGE","bot":r.bot,"push":push,"counts":self.repo.counts(r)?,
+            "sessions":self.sessions.values().map(|s|s.public()).collect::<Vec<_>>(),
+            "bots":self.bots.as_ref().map(|(profiles,_)|profiles.value()),
+            "editable":matches!(self.bots,Some((_,true)))}),
+        )
     }
-    fn update_gg(&self) {
+    pub(super) fn update_gg(&self) {
         if let Ok(v) = self.gg_summary() {
             self.emit(v)
         }
@@ -31,6 +37,7 @@ impl Bridge {
         let settings = (api.route(), api.configured());
         app.run(move |b| {
             b.bridge = Some(settings);
+            b.bots = None;
             b.update_gg()
         })
         .await
@@ -40,6 +47,45 @@ impl Bridge {
             api: Arc::new(api),
             changed: watch::channel(0).0,
         })
+    }
+    pub async fn configure_bots(&self, defaults: Value, editable: bool) -> Result<(), String> {
+        let r = self.api.route();
+        self.app
+            .run(move |b| {
+                let settings = b.repo.bot_profiles(r)?.unwrap_or(defaults);
+                b.bots = Some((Profiles::parse(&settings)?, editable));
+                b.update_gg();
+                Ok(())
+            })
+            .await
+            .ok_or("broker stopped")?
+    }
+    pub async fn profiles(&self) -> Option<Profiles> {
+        self.app
+            .run(|b| b.bots.as_ref().map(|(p, _)| p.clone()))
+            .await
+            .flatten()
+    }
+    pub async fn edit_bots(&self, previous: Value, next: Profiles) -> Result<bool, String> {
+        let r = self.api.route();
+        self.app
+            .run(move |b| {
+                let Some((profiles, true)) = &b.bots else {
+                    return Ok(false);
+                };
+                if profiles.value() != previous {
+                    return Ok(false);
+                }
+                if b.sessions.keys().any(|name| next.lookup(name).is_some()) {
+                    return Ok(false);
+                }
+                b.repo.save_bot_profiles(r, &next.value())?;
+                b.bots = Some((next, true));
+                b.update_gg();
+                Ok(true)
+            })
+            .await
+            .ok_or("broker stopped")?
     }
     pub async fn receive(&self, text: String) -> Result<i64, String> {
         let r = self.api.route();

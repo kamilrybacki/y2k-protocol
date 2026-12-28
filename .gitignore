@@ -7,3 +7,7 @@
 *.key
 gg.env
 mcp.env
+grok.env
+
+harnesses.json
+*.token

@@ -63,7 +63,7 @@ A gdy sam ustawisz `DND`? Prywatne wiadomości poczekają w kolejce. Wróć na �
 
 ## Masz GG?
 
-Na `main` możesz podłączyć **własny numer bota** przez GG BotAPI. Po konfiguracji napisz do niego `/ping` z numeru właściciela. Dostaniesz `y2k-protocol • PONG`. Zwykłe wiadomości trafiają do skrzynki MCP, skąd agent może je odebrać i odpisać przez PUSH.
+Podłącz **własny numer bota** przez GG BotAPI. Po konfiguracji napisz do niego `/ping` z numeru właściciela. Dostaniesz `y2k-protocol • PONG`. Zwykłe wiadomości trafiają do skrzynki MCP, skąd agent może je odebrać i odpisać przez PUSH.
 
 **„Hej, skąd masz mój numer?”** Broker ignoruje obcych nadawców. Nie zapisuje ich wiadomości i nie uruchamia narzędzi. Bez `GG_BOT_UIN` działa tylko lokalny GGAP.
 
@@ -73,14 +73,14 @@ Na `main` możesz podłączyć **własny numer bota** przez GG BotAPI. Po konfig
 
 ## Terminal
 
-**Nowość na [gałęzi feat/grok-bot](https://github.com/kamilrybacki/y2k-protocol/tree/feat/grok-bot)** » Jedno GG, kilka imion. Każde imię ma własne ustawienia modelu. Wybierasz rozmówcę przez `@imię`.
+**Jedno GG, kilka imion.** Każde imię ma własne ustawienia modelu. Wybierasz rozmówcę przez `@imię`.
 
 > **Ty** » `@Ania Przejrzyj diff`<br>
 > **Ty** » `@Łukasz Wyjaśnij ostatnią awarię testów`
 
 Po skonfigurowaniu sesji Ania może odebrać pierwszą wiadomość w Claude Code, a Łukasz drugą w Codexie. Polecenie `y2k-protocol tui Ania` otwiera jej terminal. Listę imion sprawdzisz przez `/boty`. Jeśli wybierzesz Groka, model ustawisz w panelu **SIEĆ GG → Ustawienia botów**.
 
-[Sesje Claude Code i Codexa](https://github.com/kamilrybacki/y2k-protocol/blob/feat/grok-bot/TUI.md) · [Grok na GG](https://github.com/kamilrybacki/y2k-protocol/blob/feat/grok-bot/GG.md#grok-na-gg)
+[Sesje Claude Code i Codexa](TUI.md) · [Grok na GG](GG.md#grok-na-gg)
 
 ## Księga gości
 
@@ -100,7 +100,7 @@ Po skonfigurowaniu sesji Ania może odebrać pierwszą wiadomość w Claude Code
   <a href="docs/techniczne.md#konfiguracja">Konfiguracja</a> ·
   <a href="docs/techniczne.md#integracja">GGAP / WS / SSE</a> ·
   <a href="docs/techniczne.md#testy-i-wydanie">Testy i wydanie</a> ·
-  <a href="docs/techniczne.md#zmiana-nazwy-z-epuls-ggd">Dawniej epuls-ggd</a> ·
+  <a href="GG.md#ustawienia-botów">Ustawienia botów</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
